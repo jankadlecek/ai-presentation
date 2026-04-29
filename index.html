@@ -1,0 +1,2647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MBI - AI Transformation Delivery Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* MBI palette */
+    --ink: #120225;          /* deep purple, primary dark */
+    --ink-deep: #090021;     /* darkest BG */
+    --paper: #FFFBF5;        /* off-white paper */
+    --paper-deep: #EFE8DE;   /* slightly deeper paper */
+    --ember: #E808E3;        /* magenta accent (was orange ember) */
+    --ember-bright: #FA4CF6; /* bright magenta */
+    --gold: #FFB542;         /* yellow / button */
+    --rose: #FF6B6B;         /* coral, gradient end */
+    --violet: #9514AD;       /* deep purple, gradient start */
+    --sky: #A10051;          /* magenta accent */
+    --sage: #C35D1D;         /* warm orange (BG accents) */
+    --sage-bright: #FEDCC5;  /* skin / soft */
+    --char: #120225;
+    --mute: rgba(18, 2, 37, 0.6);
+    --grad: linear-gradient(90deg, #9514AD 0%, #FF6B6B 100%);
+    --grad-alt: linear-gradient(90deg, #FA4CF6 0%, #FFB542 100%);
+    --font-sans: 'Inter', 'TASA Orbiter', - apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--ink); font-family: var(--font-sans); color: var(--paper); -webkit-font-smoothing: antialiased; letter-spacing: -0.02em; }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none;
+    opacity: 0.04; z-index: 200;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* Ambient MBI gradient orbs on dark scenes */
+  .scene.bg-dark::after, .scene.bg-warm::after, .scene.bg-cool::after, .scene.bg-sage::after, .scene.bg-violet::after {
+    content: ''; position: absolute; pointer-events: none; z-index: 0;
+    width: 700px; height: 500px; left: -150px; top: 20%;
+    background: radial-gradient(ellipse at center, rgba(149,20,173,0.45) 0%, rgba(161,0,81,0.25) 35%, transparent 70%);
+    filter: blur(80px);
+  }
+  .scene-inner { position: relative; z-index: 1; }
+  .stage { width: 100%; height: 100%; position: relative; overflow: hidden; }
+  .scene { position: absolute; inset: 0; display: none; opacity: 0; transition: opacity 0.45s ease; padding: 80px 56px 96px; overflow-y: auto; }
+  .scene.active { display: flex; opacity: 1; }
+  .scene-inner { width: 100%; max-width: 1200px; margin: auto; }
+
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 14px 24px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 100%);
+  }
+  .hud.light { background: linear-gradient(180deg, rgba(244,239,230,0.7) 0%, transparent 100%); }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+  .brand { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.6; }
+  .chapter-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.22em; color: var(--ember-bright); text-transform: uppercase; }
+  .progress-track { display: flex; gap: 2.5px; margin-top: 6px; flex-wrap: wrap; max-width: 420px; }
+  .progress-dot { width: 12px; height: 3px; background: rgba(244, 239, 230, 0.15); border-radius: 2px; cursor: pointer; transition: background 0.25s; }
+  .hud.light .progress-dot { background: rgba(10,10,10,0.15); }
+  .progress-dot.done { background: rgba(244, 239, 230, 0.4); }
+  .hud.light .progress-dot.done { background: rgba(10,10,10,0.3); }
+  .progress-dot.current { background: var(--ember); }
+  .progress-dot:hover { background: var(--ember-bright); }
+
+  /* Edit mode toggle + download */
+  .edit-toggle, .edit-download {
+    background: transparent; border: 1px solid rgba(255,251,245,0.2);
+    color: rgba(255,251,245,0.55); width: 22px; height: 22px;
+    border-radius: 4px; cursor: pointer; padding: 0;
+    font-family: var(--font-mono); font-size: 12px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.2s; pointer-events: auto;
+  }
+  .edit-toggle:hover, .edit-download:hover { color: var(--ember-bright); border-color: var(--ember-bright); }
+  .hud.light .edit-toggle, .hud.light .edit-download { color: rgba(10,10,10,0.5); border-color: rgba(10,10,10,0.2); }
+  .hud.light .edit-toggle:hover, .hud.light .edit-download:hover { color: var(--ember); border-color: var(--ember); }
+  .edit-toggle.active { color: var(--ember); border-color: var(--ember); background: rgba(232,8,227,0.08); }
+  .edit-download { display: none; }
+  body.edit-mode .edit-download { display: inline-flex; }
+
+  /* Edit mode visual indicator */
+  body.edit-mode [contenteditable="true"]:hover { outline: 1px dashed rgba(232,8,227,0.5); outline-offset: 2px; }
+  body.edit-mode [contenteditable="true"]:focus { outline: 1px solid var(--ember); outline-offset: 2px; background: rgba(232,8,227,0.04); }
+  body.edit-mode .edit-banner {
+    position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); z-index: 99;
+    background: var(--ember); color: var(--paper); padding: 6px 14px; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    box-shadow: 0 4px 16px rgba(232,8,227,0.3);
+  }
+
+  .nav-btn {
+    position: fixed; bottom: 20px; z-index: 100;
+    background: var(--gold); border: none; color: var(--ink);
+    width: 48px; height: 48px; padding: 0; font-family: var(--font-sans);
+    font-weight: 500; font-size: 18px; letter-spacing: -0.02em;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.25s; border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(255,181,66,0.25);
+  }
+  .nav-btn:hover { background: var(--ember-bright); color: var(--paper); transform: translateY(-1px); box-shadow: 0 6px 24px rgba(250,76,246,0.4); }
+  .nav-btn:disabled { opacity: 0.2; cursor: not-allowed; transform: none; }
+  .nav-prev { left: 22px; background: transparent; color: var(--paper); border: 1px solid rgba(255,251,245,0.25); box-shadow: none; }
+  .nav-prev:hover { background: rgba(255,251,245,0.08); color: var(--paper); }
+  .nav-next { right: 22px; }
+  .nav-next.pulse { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(232,8,227,0.5), 0 4px 20px rgba(255,181,66,0.25); } 50% { box-shadow: 0 0 0 14px rgba(232,8,227,0), 0 4px 20px rgba(255,181,66,0.25); } }
+
+  .bg-paper { background: var(--paper); color: var(--ink); }
+  .bg-dark { background: var(--ink); color: var(--paper); }
+  .bg-warm { background: radial-gradient(ellipse at 20% 80%, #2a0838 0%, var(--ink-deep) 65%); color: var(--paper); }
+  .bg-cool { background: radial-gradient(ellipse at 80% 20%, #1a0a3d 0%, var(--ink-deep) 65%); color: var(--paper); }
+  .bg-sage { background: radial-gradient(ellipse at 70% 30%, #2a0a40 0%, var(--ink-deep) 65%); color: var(--paper); }
+  .bg-violet { background: radial-gradient(ellipse at 30% 20%, #3a0c52 0%, var(--ink-deep) 65%); color: var(--paper); }
+  .bg-paper-deep { background: var(--paper-deep); color: var(--ink); }
+
+  .h-display { font-family: var(--font-sans); font-weight: 600; font-size: clamp(36px, 5vw, 72px); line-height: 1.05; letter-spacing: -0.04em; margin-bottom: 20px; }
+  .h-display .em { background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-style: normal; font-weight: 600; }
+  .h-small { font-family: var(--font-sans); font-weight: 600; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.1; letter-spacing: -0.04em; }
+  .h-small .em { background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-style: normal; font-weight: 600; }
+  .kicker { font-family: var(--font-sans); font-weight: 400; font-size: 14px; letter-spacing: -0.02em; color: var(--ember); text-transform: uppercase; margin-bottom: 20px; }
+  .bg-paper .kicker, .bg-paper-deep .kicker { color: var(--ember); }
+  .body-text { font-family: var(--font-sans); font-weight: 400; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.5; letter-spacing: -0.02em; max-width: 680px; margin-bottom: 14px; }
+  .bg-paper .body-text, .bg-paper-deep .body-text { color: var(--char); opacity: 0.85; }
+  .bg-dark .body-text, .bg-warm .body-text, .bg-cool .body-text, .bg-sage .body-text, .bg-violet .body-text { color: rgba(255,251,245,0.75); }
+
+  /* ============ SCENE 1: COLD OPEN ============ */
+  .date-stamp { font-family: var(--font-sans); font-size: 14px; letter-spacing: -0.02em; color: var(--ember); text-transform: uppercase; margin-bottom: 40px; opacity: 0; animation: fadeInUp 1s 0.3s forwards; }
+  .hero-title { font-family: var(--font-sans); font-weight: 600; font-size: clamp(56px, 10vw, 144px); line-height: 1; letter-spacing: -0.05em; margin-bottom: 28px; }
+  .hero-title .word { display: inline-block; opacity: 0; transform: translateY(60px); animation: wordIn 0.9s cubic-bezier(.2,.8,.2,1) forwards; }
+  .hero-title .word:nth-child(1) { animation-delay: 0.4s; }
+  .hero-title .word:nth-child(2) { animation-delay: 0.6s; background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero-title .word:nth-child(3) { animation-delay: 0.8s; }
+  @keyframes wordIn { to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  .hero-sub { font-family: var(--font-sans); font-weight: 400; font-size: clamp(19px, 2.1vw, 26px); max-width: 720px; line-height: 1.4; letter-spacing: -0.02em; color: rgba(255,251,245,0.7); opacity: 0; animation: fadeInUp 1s 1.4s forwards; }
+  .hero-meta { position: absolute; bottom: 96px; right: 56px; text-align: right; font-family: var(--font-sans); font-size: 13px; letter-spacing: -0.02em; color: rgba(255,251,245,0.5); line-height: 1.8; opacity: 0; animation: fadeInUp 1s 2s forwards; }
+
+  /* ============ SCENE 2: COORDINATION TAX ============ */
+  .day-labels { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.15em; color: var(--mute); max-width: 900px; margin: 36px 0 6px; }
+  .day-grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin-bottom: 20px; max-width: 900px; }
+  .hour-block { aspect-ratio: 1; background: var(--paper-deep); border-radius: 2px; transition: background 0.3s; }
+  .hour-block.coord { background: var(--ember); }
+  .hour-block.revealed.coord { animation: revealBlock 0.6s ease-out both; }
+  @keyframes revealBlock { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .reveal-btn { background: var(--gold); color: var(--ink); border: none; padding: 16px 36px; font-family: var(--font-sans); font-weight: 500; font-size: 16px; letter-spacing: -0.02em; cursor: pointer; transition: all 0.25s; margin-top: 20px; border-radius: 6px; box-shadow: 0 4px 20px rgba(255,181,66,0.25); }
+  .reveal-btn:hover { background: var(--ember-bright); color: var(--paper); transform: translateY(-1px); }
+  .reveal-btn.continue { background: var(--ember); color: var(--paper); animation: pulse 1.8s ease-in-out infinite; }
+  .stat-reveal { font-family: var(--font-sans); font-weight: 600; font-size: clamp(56px, 9vw, 110px); line-height: 1; background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-top: 20px; opacity: 0; transition: opacity 0.8s; letter-spacing: -0.04em; }
+  .stat-reveal.show { opacity: 1; }
+  .stat-caption { font-family: var(--font-sans); font-weight: 400; font-size: 20px; margin-top: 10px; opacity: 0; transition: opacity 0.8s 0.3s; max-width: 720px; letter-spacing: -0.02em; color: rgba(255,251,245,0.75); }
+  .stat-caption.show { opacity: 1; }
+
+  /* ============ SCENE 3: MISSION ANATOMY ============ */
+  .mission-card {
+    background: rgba(244,239,230,0.04);
+    border: 1px solid rgba(244,239,230,0.15);
+    border-radius: 8px 32px;
+    padding: 28px 32px;
+    max-width: 820px;
+    margin-top: 28px;
+  }
+  .mission-card-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: 16px; margin-bottom: 20px;
+    border-bottom: 1px solid rgba(244,239,230,0.12);
+  }
+  .mission-id { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.2em; color: var(--gold); }
+  .mission-status { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; padding: 4px 10px; background: var(--ember); border-radius: 3px; color: var(--paper); }
+  .mission-title {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: clamp(22px, 2.4vw, 32px); line-height: 1.1;
+    margin-bottom: 18px; letter-spacing: -0.01em;
+  }
+  .mission-fields {
+    display: grid; grid-template-columns: 120px 1fr; gap: 10px 18px;
+    font-size: 15px; line-height: 1.5;
+  }
+  .mission-field-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.22em;
+    color: var(--ember); text-transform: uppercase;
+    padding-top: 3px;
+  }
+  .mission-field-value { color: rgba(244,239,230,0.9); font-family: var(--font-sans); }
+  .mission-field-value strong { color: var(--paper); font-weight: 600; }
+
+  .anatomy-labels {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+    max-width: 820px; margin-top: 20px;
+  }
+  .anatomy-label {
+    padding: 10px 14px;
+    background: rgba(232,8,227,0.08);
+    border-left: 2px solid var(--ember);
+    border-radius: 0 4px 4px 0;
+  }
+  .bg-paper .stat-caption, .bg-paper-deep .stat-caption { color: rgba(18,2,37,0.75); }
+  .anatomy-label-num { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.2em; color: var(--ember); }
+  .anatomy-label-text { font-family: var(--font-sans); font-size: 14px; margin-top: 4px; line-height: 1.3; }
+
+  /* ============ SCENE 4: MISSION TYPES ============ */
+  .types-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; max-width: 1100px; }
+  .type-card {
+    background: rgba(244,239,230,0.03);
+    border: 1px solid rgba(244,239,230,0.1);
+    border-radius: 6px;
+    padding: 22px 20px;
+    transition: all 0.3s;
+  }
+  .type-card:hover { background: rgba(244,239,230,0.06); border-color: var(--ember); transform: translateY(-3px); }
+  .type-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px; letter-spacing: 0.25em;
+    padding: 3px 8px; border-radius: 3px;
+    text-transform: uppercase; margin-bottom: 14px;
+  }
+  .type-tag.feature { background: var(--sky); color: var(--paper); }
+  .type-tag.bug { background: var(--rose); color: var(--paper); }
+  .type-tag.debt { background: var(--gold); color: var(--ink); }
+  .type-tag.infra { background: var(--sage-bright); color: var(--ink); }
+  .type-tag.research { background: var(--violet); color: var(--paper); }
+  .type-tag.incident { background: var(--ember); color: var(--paper); }
+  .type-title { font-family: var(--font-sans); font-weight: 700; font-size: 17px; line-height: 1.2; margin-bottom: 10px; }
+  .type-meta { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; color: var(--mute); line-height: 1.6; }
+  .type-meta strong { color: var(--gold); }
+
+  /* ============ SCENE 5: THE CONTRACT ============ */
+  .contract-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; margin-top: 24px; align-items: start; }
+  .contract-doc {
+    background: var(--paper);
+    color: var(--char);
+    padding: 28px 30px;
+    border-radius: 4px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.4), 0 10px 20px rgba(0,0,0,0.2);
+    max-width: 520px;
+    position: relative;
+  }
+  .contract-doc::before {
+    content: 'MISSION CONTRACT';
+    position: absolute; top: 12px; right: 16px;
+    font-family: var(--font-mono);
+    font-size: 8px; letter-spacing: 0.3em;
+    color: var(--mute);
+  }
+  .contract-doc h4 {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: 18px; letter-spacing: -0.01em;
+    margin-bottom: 12px; padding-right: 120px;
+  }
+  .contract-section { margin-bottom: 14px; }
+  .contract-section-label {
+    font-family: var(--font-mono);
+    font-size: 9px; letter-spacing: 0.22em;
+    color: var(--ember); text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .contract-section-body { color: var(--char); font-size: 13px; line-height: 1.5; }
+
+  .contract-checklist { list-style: none; padding: 0; }
+  .contract-checklist li { padding-left: 22px; position: relative; margin-bottom: 6px; font-size: 13px; }
+  .contract-checklist li::before {
+    content: '☐'; position: absolute; left: 0; top: -1px;
+    color: var(--sage); font-size: 14px;
+  }
+
+  .contract-rules { }
+  .contract-rule { padding: 14px 0; border-bottom: 1px solid rgba(244,239,230,0.1); }
+  .contract-rule:last-child { border-bottom: none; }
+  .contract-rule-num {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.2em; color: var(--ember);
+    margin-bottom: 4px;
+  }
+  .contract-rule-title {
+    font-family: var(--font-sans); font-weight: 700; font-size: 17px;
+    margin-bottom: 4px;
+  }
+  .contract-rule-body { font-size: 14px; line-height: 1.5; color: rgba(244,239,230,0.75); }
+
+  /* ============ SCENE 6: LIFECYCLE ============ */
+  .lifecycle-steps { display: flex; justify-content: space-between; align-items: stretch; margin-top: 40px; gap: 0; max-width: 1100px; position: relative; }
+  .lifecycle-step {
+    flex: 1; padding: 18px 14px 18px 28px;
+    background: rgba(244,239,230,0.03);
+    border: 1px solid rgba(244,239,230,0.12);
+    position: relative;
+    transition: all 0.4s;
+  }
+  .lifecycle-step:not(:last-child) {
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%, 18px 50%);
+    margin-right: -18px;
+  }
+  .lifecycle-step:first-child {
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+  }
+  .lifecycle-step:last-child {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18px 50%);
+  }
+  .lifecycle-step.active {
+    background: var(--ember);
+    border-color: var(--ember);
+    box-shadow: 0 0 30px rgba(217,74,31,0.5);
+  }
+  .lifecycle-num { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; color: var(--gold); margin-bottom: 4px; }
+  .lifecycle-step.active .lifecycle-num { color: rgba(255,255,255,0.8); }
+  .lifecycle-title { font-family: var(--font-sans); font-weight: 700; font-size: 14px; line-height: 1.2; }
+  .lifecycle-desc {
+    margin-top: 36px; padding: 28px 32px;
+    background: rgba(244,239,230,0.04);
+    border-radius: 8px 32px;
+    min-height: 120px;
+    max-width: 900px;
+  }
+  .lifecycle-desc h4 { font-family: var(--font-sans); font-weight: 900; font-size: 26px; margin-bottom: 10px; letter-spacing: -0.02em; }
+  .lifecycle-desc h4 .em { color: var(--ember); font-style: italic; }
+  .lifecycle-desc p { font-size: 15px; line-height: 1.55; color: rgba(244,239,230,0.85); margin-bottom: 8px; }
+  .lifecycle-nav {
+    display: flex; gap: 10px; margin-top: 20px;
+  }
+  .lifecycle-nav button {
+    background: transparent; border: 1px solid rgba(244,239,230,0.3); color: var(--paper);
+    padding: 8px 14px; font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.2em; cursor: pointer; transition: all 0.2s;
+  }
+  .lifecycle-nav button:hover { background: var(--ember); border-color: var(--ember); }
+
+  /* ============ SCENE 7: SINGLE OWNERSHIP ============ */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px; max-width: 1100px; }
+  .compare-card {
+    padding: 26px 28px;
+    border-radius: 8px 32px;
+  }
+  .compare-card.before { background: rgba(244,239,230,0.04); border: 1px solid rgba(244,239,230,0.12); }
+  .compare-card.after { background: rgba(217,74,31,0.1); border: 1px solid var(--ember); }
+  .compare-label {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.25em;
+    margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid currentColor;
+  }
+  .compare-card.before .compare-label { color: rgba(255,251,245,0.55); }
+  .compare-card.after .compare-label { color: var(--ember); }
+  .compare-card h4 { font-family: var(--font-sans); font-weight: 900; font-size: 22px; margin-bottom: 14px; letter-spacing: -0.02em; }
+  .compare-list { list-style: none; padding: 0; }
+  .compare-list li { padding: 8px 0 8px 22px; position: relative; font-size: 15px; line-height: 1.4; }
+  .compare-card.before .compare-list li::before { content: '—'; position: absolute; left: 0; color: var(--mute); }
+  .compare-card.after .compare-list li::before { content: '→'; position: absolute; left: 0; color: var(--ember); font-weight: 700; }
+  .compare-card.before .compare-list li { color: rgba(244,239,230,0.5); }
+
+  .vlastník-quote { margin-top: 36px; padding: 24px 28px; border-left: 3px solid var(--ember); font-family: var(--font-sans); font-style: italic; font-size: 20px; line-height: 1.45; max-width: 720px; color: rgba(244,239,230,0.9); }
+
+  /* ============ SCENE 8: THE SQUAD ============ */
+  .squad-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 20px; align-items: center; }
+  .squad-visual { position: relative; aspect-ratio: 1; max-width: 440px; margin: auto; width: 100%; }
+  .ic-node {
+    position: absolute; width: 48px; height: 48px; border-radius: 50%;
+    background: rgba(244,239,230,0.08); border: 1.5px solid rgba(244,239,230,0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 9px; font-weight: 600;
+    color: var(--paper); transform: translate(-50%, -50%);
+    transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .ic-node.coordinator {
+    background: var(--ember); border-color: var(--ember-bright);
+    box-shadow: 0 0 24px rgba(217,74,31,0.55);
+  }
+  .squad-controls {
+    display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap;
+  }
+  .squad-btn {
+    background: transparent; color: var(--paper);
+    border: 1px solid rgba(244,239,230,0.4);
+    padding: 11px 20px; font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .squad-btn:hover { background: var(--ember); border-color: var(--ember); }
+  .squad-btn.active { background: var(--ember); border-color: var(--ember); }
+  .rotation-counter { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.2em; color: var(--gold); margin-top: 14px; }
+
+  .growth-note {
+    margin-top: 20px; padding: 16px 18px;
+    background: rgba(217,74,31,0.1);
+    border-left: 3px solid var(--ember); border-radius: 0 4px 4px 0;
+    font-family: var(--font-sans); font-style: italic; font-size: 15px;
+    line-height: 1.5; color: rgba(244,239,230,0.9);
+  }
+  .growth-note strong { font-style: normal; color: var(--ember); font-weight: 600; }
+
+  /* ============ SCENE 8b: ORG CHART (AI Workforce) ============ */
+  .org-legend { display: flex; gap: 32px; margin: 28px 0 20px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,251,245,0.7); }
+  .org-legend-item { display: inline-flex; align-items: center; gap: 10px; }
+  .org-legend-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .org-legend-item.human .org-legend-dot { background: var(--paper); border: 1px solid var(--paper); }
+  .org-legend-item.agent .org-legend-dot { background: var(--ember); border: 1px solid var(--ember); }
+
+  .orgchart { margin-top: 12px; max-width: 1100px; }
+  .org-tier { display: flex; justify-content: center; align-items: flex-start; gap: 32px; }
+  .org-tier-1 { margin-bottom: 28px; position: relative; }
+  .org-tier-1::after {
+    content: ''; position: absolute; top: 100%; left: 50%;
+    width: 1px; height: 28px; background: rgba(255,251,245,0.25);
+    transform: translateX(-0.5px);
+  }
+  .org-tier-2 { gap: 24px; position: relative; padding-top: 0; }
+  .org-branch { flex: 1; min-width: 0; max-width: 320px; display: flex; flex-direction: column; align-items: stretch; position: relative; }
+
+  .org-node {
+    border-radius: 6px; padding: 14px 16px;
+    font-family: var(--font-sans); letter-spacing: -0.01em;
+    text-align: center; transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .org-node.human {
+    background: rgba(255,251,245,0.06);
+    border: 1.5px solid rgba(255,251,245,0.55);
+    color: var(--paper);
+    box-shadow: 0 2px 12px rgba(255,251,245,0.06);
+  }
+  .org-node.human .org-node-role {
+    font-weight: 600; font-size: 17px; line-height: 1.2;
+  }
+  .org-node.human .org-node-name {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: rgba(255,251,245,0.55); margin-top: 6px;
+  }
+  .org-tier-1 .org-node.human { padding: 18px 32px; min-width: 280px; }
+  .org-tier-1 .org-node.human .org-node-role { font-size: 20px; }
+
+  .org-agents {
+    margin-top: 16px; display: flex; flex-direction: column; gap: 8px;
+    position: relative;
+  }
+  .org-agents::before {
+    content: ''; position: absolute; top: -16px; left: 50%;
+    width: 1px; height: 16px; background: rgba(232,8,227,0.4);
+    transform: translateX(-0.5px);
+  }
+
+  .org-node.agent {
+    background: rgba(232,8,227,0.1);
+    border: 1px solid rgba(232,8,227,0.45);
+    color: rgba(255,251,245,0.92);
+    font-size: 13px; font-weight: 500;
+    padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    position: relative;
+  }
+  .org-node.person {
+    background: rgba(255,251,245,0.06);
+    border: 1px solid rgba(255,251,245,0.4);
+    color: rgba(255,251,245,0.92);
+    font-size: 13px; font-weight: 500;
+    padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    position: relative;
+  }
+  .org-tag {
+    display: inline-block; padding: 2px 6px; border-radius: 3px;
+    background: var(--ember); color: var(--paper);
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.18em;
+    font-weight: 600; flex-shrink: 0;
+  }
+  .org-tag-person {
+    display: inline-block; padding: 2px 6px; border-radius: 3px;
+    background: rgba(255,251,245,0.85); color: var(--ink);
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.18em;
+    font-weight: 600; flex-shrink: 0;
+  }
+
+  @media (max-width: 900px) {
+    .org-tier-2 { flex-direction: column; gap: 32px; align-items: stretch; }
+    .org-tier-2::before { display: none; }
+    .org-branch { max-width: 100%; }
+    .org-branch::before { display: none; }
+  }
+
+  /* ============ SCENE 9: SEVEN SYSTEMS OVERVIEW ============ */
+  .systems-intro { text-align: center; margin-bottom: 30px; }
+  .systems-intro h2 { text-align: center; }
+  .systems-overview-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr);
+    gap: 12px; max-width: 1200px; margin: 0 auto;
+  }
+  .sys-overview-card {
+    position: relative; padding: 20px 18px;
+    border-radius: 6px; overflow: hidden;
+    min-height: 140px; display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform 0.3s, box-shadow 0.3s;
+    cursor: pointer;
+  }
+  .sys-overview-card::after {
+    content: '→';
+    position: absolute; top: 16px; right: 16px;
+    font-family: var(--font-sans); font-size: 18px;
+    opacity: 0.4; transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+  }
+  .sys-overview-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 32px rgba(0,0,0,0.25);
+  }
+  .sys-overview-card:hover::after {
+    opacity: 1; transform: translateX(3px);
+  }
+  .sys-overview-card[data-color="sky"] { background: linear-gradient(135deg, #2c5f7f 0%, #15303f 100%); color: var(--paper); }
+  .sys-overview-card[data-color="ember"] { background: linear-gradient(135deg, #d94a1f 0%, #8a2e12 100%); color: var(--paper); }
+  .sys-overview-card[data-color="gold"] { background: linear-gradient(135deg, #c99434 0%, #6b4f1c 100%); color: var(--paper); }
+  .sys-overview-card[data-color="sage"] { background: linear-gradient(135deg, #3a5c3e 0%, #1f2f21 100%); color: var(--paper); }
+  .sys-overview-card[data-color="violet"] { background: linear-gradient(135deg, #6b3e8a 0%, #381f47 100%); color: var(--paper); }
+  .sys-overview-card[data-color="rose"] { background: linear-gradient(135deg, #b8405a 0%, #5f2130 100%); color: var(--paper); }
+  .sys-overview-card[data-color="char"] { background: linear-gradient(135deg, #3a3a3a 0%, #141414 100%); color: var(--paper); }
+  .sys-overview-card.span-2 { grid-column: span 2; }
+  .sys-num { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.3em; opacity: 0.65; }
+  .sys-name { font-family: var(--font-sans); font-weight: 900; font-size: 20px; line-height: 1; margin-top: 6px; letter-spacing: -0.01em; }
+  .sys-tagline { font-family: var(--font-sans); font-style: italic; font-size: 13px; opacity: 0.85; line-height: 1.3; margin-top: 8px; }
+  .systems-intro-caption {
+    text-align: center; max-width: 720px; margin: 0 auto 30px;
+    font-family: var(--font-sans); font-size: 17px; line-height: 1.55;
+    color: rgba(244,239,230,0.85); font-style: italic;
+  }
+  .systems-key {
+    display: flex; justify-content: center; gap: 24px; margin-top: 28px;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em;
+    color: var(--mute); text-transform: uppercase;
+  }
+  .systems-key-item { display: flex; align-items: center; gap: 6px; }
+  .systems-key-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* ============ SYSTEM DEEP-DIVE SCENES ============ */
+  .sys-header {
+    display: flex; align-items: baseline; gap: 16px; margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .sys-header-num {
+    font-family: var(--font-mono);
+    font-size: 12px; letter-spacing: 0.3em; color: var(--ember);
+    text-transform: uppercase;
+  }
+  .sys-header-rozsah {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.2em; color: var(--mute);
+    text-transform: uppercase;
+    padding: 3px 8px; border: 1px solid var(--mute); border-radius: 3px;
+  }
+  .sys-lede {
+    font-family: var(--font-sans); font-style: italic;
+    font-size: clamp(18px, 1.6vw, 22px); line-height: 1.45;
+    max-width: 820px; margin-bottom: 28px;
+    color: rgba(244,239,230,0.85);
+  }
+  .bg-paper .sys-lede { color: var(--char); }
+
+  .sys-phases-timeline {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    max-width: 1100px; margin-top: 24px;
+  }
+  .sys-phase {
+    padding: 20px 22px;
+    background: rgba(244,239,230,0.04);
+    border-left: 3px solid var(--ember);
+    border-radius: 0 4px 4px 0;
+  }
+  .bg-paper .sys-phase { background: rgba(10,10,10,0.04); }
+  .sys-phase-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.25em;
+    color: var(--ember); text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .sys-phase-headline {
+    font-family: var(--font-sans); font-weight: 700;
+    font-size: 17px; line-height: 1.25; margin-bottom: 6px;
+  }
+  .sys-phase-detail { font-size: 14px; line-height: 1.5; opacity: 0.85; }
+
+  /* Layers diagram (Review Pipeline) */
+  .layers-stack { display: flex; flex-direction: column; gap: 8px; max-width: 900px; margin-top: 24px; }
+  .layer-row {
+    display: grid; grid-template-columns: 60px 180px 1fr 80px;
+    gap: 16px; align-items: center;
+    padding: 14px 20px;
+    background: rgba(244,239,230,0.04);
+    border-left: 3px solid var(--ember);
+    border-radius: 0 4px 4px 0;
+    transition: all 0.3s;
+  }
+  .layer-row:hover { background: rgba(244,239,230,0.08); transform: translateX(4px); }
+  .layer-num {
+    font-family: var(--font-mono);
+    font-weight: 600; font-size: 24px; color: var(--ember);
+  }
+  .layer-name {
+    font-family: var(--font-sans); font-weight: 700; font-size: 17px;
+  }
+  .layer-what {
+    font-size: 13px; line-height: 1.5; opacity: 0.85;
+  }
+  .layer-phase {
+    font-family: var(--font-mono);
+    font-size: 9px; letter-spacing: 0.2em;
+    padding: 4px 8px; border-radius: 3px;
+    text-align: center;
+    background: rgba(217,74,31,0.2); color: var(--ember-bright);
+  }
+  .layer-phase.d1 { background: rgba(217,74,31,0.25); color: var(--ember); }
+  .layer-phase.d2 { background: rgba(201,148,52,0.25); color: var(--gold); }
+  .layer-phase.d3 { background: rgba(90,133,96,0.25); color: var(--sage-bright); }
+
+  /* Security scene */
+  .security-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 24px; max-width: 1100px; }
+  .security-col h4 { font-family: var(--font-sans); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; margin-bottom: 14px; }
+  .security-col h4 .em { color: var(--ember); font-style: italic; }
+  .security-col p { font-size: 15px; line-height: 1.55; margin-bottom: 10px; opacity: 0.85; }
+  .security-col ul { list-style: none; padding: 0; }
+  .security-col ul li {
+    padding: 8px 0 8px 22px; position: relative;
+    font-size: 14px; line-height: 1.45;
+  }
+  .security-col ul li::before {
+    content: '›'; position: absolute; left: 6px;
+    color: var(--ember); font-weight: 700;
+  }
+
+  /* Enablement Layers (3-col equal, with icons) */
+  .enablement-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 22px; margin-top: 32px; max-width: 1200px;
+  }
+  .enablement-col {
+    position: relative;
+    padding: 28px 24px 24px;
+    background: linear-gradient(180deg, rgba(232,8,227,0.07) 0%, rgba(255,251,245,0.025) 60%);
+    border: 1px solid rgba(232,8,227,0.35);
+    border-radius: 10px;
+    display: flex; flex-direction: column;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    overflow: hidden;
+  }
+  .enablement-col::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--grad);
+    opacity: 0.7;
+  }
+  .enablement-col:hover {
+    transform: translateY(-3px);
+    border-color: rgba(232,8,227,0.7);
+    box-shadow: 0 14px 36px rgba(232,8,227,0.15), 0 2px 8px rgba(0,0,0,0.2);
+  }
+  .enablement-head {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 18px;
+  }
+  .enablement-icon {
+    width: 48px; height: 48px; flex-shrink: 0;
+    border-radius: 10px;
+    background: rgba(232,8,227,0.14);
+    border: 1px solid rgba(232,8,227,0.5);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--ember-bright);
+  }
+  .enablement-icon svg { width: 26px; height: 26px; }
+  .enablement-num {
+    font-family: var(--font-mono); font-size: 10px;
+    letter-spacing: 0.28em; text-transform: uppercase;
+    color: rgba(255,251,245,0.55);
+  }
+  .enablement-col h4 {
+    font-family: var(--font-sans); font-weight: 700;
+    font-size: 26px; letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+  .enablement-col h4 .em { color: var(--ember); font-style: italic; font-weight: 700; }
+  .enablement-lede {
+    font-size: 14px; font-weight: 500; line-height: 1.4;
+    color: var(--ember-bright); opacity: 0.95;
+    margin-bottom: 14px !important;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(232,8,227,0.22);
+  }
+  .enablement-col p { font-size: 14.5px; line-height: 1.55; margin-bottom: 14px; opacity: 0.85; }
+  .enablement-col ul { list-style: none; padding: 0; margin-top: auto; }
+  .enablement-col ul li {
+    padding: 7px 0 7px 22px; position: relative;
+    font-size: 13.5px; line-height: 1.45;
+    opacity: 0.92;
+  }
+  .enablement-col ul li::before {
+    content: '›'; position: absolute; left: 6px; top: 6px;
+    color: var(--ember); font-weight: 700; font-size: 16px;
+  }
+  @media (max-width: 1024px) {
+    .enablement-grid { grid-template-columns: 1fr; }
+  }
+  .soc2-callout {
+    margin-top: 28px; padding: 20px 24px;
+    background: rgba(217,74,31,0.08);
+    border: 1px solid var(--ember); border-radius: 6px;
+    max-width: 900px;
+  }
+  .soc2-callout-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.3em; color: var(--ember);
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .soc2-callout-body { font-family: var(--font-sans); font-style: italic; font-size: 16px; line-height: 1.5; }
+
+  /* Rule-before-software (Contract Registry) */
+  .rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+  .rule-panel {
+    padding: 24px 26px; border-radius: 8px;
+    min-height: 260px;
+  }
+  .rule-panel.day1 {
+    background: rgba(217,74,31,0.1);
+    border: 1px solid var(--ember);
+  }
+  .rule-panel.later {
+    background: rgba(244,239,230,0.04);
+    border: 1px solid rgba(244,239,230,0.15);
+  }
+  .rule-panel-kicker {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.25em;
+    margin-bottom: 12px; text-transform: uppercase;
+  }
+  .rule-panel.day1 .rule-panel-kicker { color: var(--ember); }
+  .rule-panel.later .rule-panel-kicker { color: var(--mute); }
+  .rule-panel h4 {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: 24px; letter-spacing: -0.02em;
+    line-height: 1.1; margin-bottom: 12px;
+  }
+  .rule-panel p { font-size: 14px; line-height: 1.55; opacity: 0.9; margin-bottom: 8px; }
+
+  /* Coordination evolution */
+  .coord-evolution {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    max-width: 1100px; margin-top: 24px; position: relative;
+  }
+  .coord-stage {
+    padding: 20px; border-radius: 6px;
+    background: rgba(244,239,230,0.04);
+    border: 1px solid rgba(244,239,230,0.12);
+    position: relative;
+  }
+  .coord-stage h4 { font-family: var(--font-sans); font-weight: 700; font-size: 17px; margin-bottom: 8px; }
+  .coord-stage .phase-chip {
+    display: inline-block; padding: 3px 8px; border-radius: 3px;
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.2em;
+    margin-bottom: 8px;
+  }
+  .coord-stage.s1 .phase-chip { background: var(--ember); color: var(--paper); }
+  .coord-stage.s2 .phase-chip { background: var(--gold); color: var(--ink); }
+  .coord-stage.s3 .phase-chip { background: var(--sage-bright); color: var(--ink); }
+  .coord-stage ul { list-style: none; padding: 0; margin-top: 8px; }
+  .coord-stage ul li {
+    font-size: 13px; line-height: 1.45; padding: 4px 0 4px 16px; position: relative;
+  }
+  .coord-stage ul li::before {
+    content: '·'; position: absolute; left: 0; color: var(--ember); font-weight: 700; font-size: 18px; top: -3px;
+  }
+
+  /* MIE profile mock */
+  .mie-profile {
+    background: rgba(244,239,230,0.04);
+    border: 1px solid rgba(244,239,230,0.12);
+    border-radius: 8px 32px;
+    padding: 24px 28px;
+    max-width: 820px;
+    margin-top: 24px;
+  }
+  .mie-profile-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: 14px; margin-bottom: 16px;
+    border-bottom: 1px solid rgba(244,239,230,0.12);
+  }
+  .mie-profile-name { font-family: var(--font-sans); font-weight: 900; font-size: 20px; letter-spacing: -0.01em; }
+  .mie-profile-trend { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.2em; padding: 4px 10px; border-radius: 3px; background: var(--sage); color: var(--paper); }
+  .mie-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .mie-metric {
+    padding: 12px 14px;
+    background: rgba(10,10,10,0.3);
+    border-radius: 4px;
+  }
+  .mie-metric-label {
+    font-family: var(--font-mono); font-size: 9px;
+    letter-spacing: 0.22em; color: var(--gold);
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .mie-metric-value { font-family: var(--font-sans); font-weight: 700; font-size: 22px; line-height: 1; }
+  .mie-metric-detail { font-size: 12px; opacity: 0.7; margin-top: 4px; }
+  .antigaming {
+    margin-top: 20px; padding: 16px 20px;
+    background: rgba(217,74,31,0.08);
+    border-left: 3px solid var(--ember);
+    border-radius: 0 4px 4px 0;
+    max-width: 820px;
+    font-family: var(--font-sans); font-style: italic; font-size: 14px;
+    line-height: 1.55;
+  }
+  .antigaming strong { font-style: normal; color: var(--ember); font-weight: 600; }
+
+  /* Context / Anomaly */
+  .ctx-flow {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    max-width: 1100px; margin-top: 24px;
+    position: relative;
+  }
+  .ctx-node {
+    padding: 16px 14px;
+    background: rgba(184,64,90,0.12);
+    border: 1px solid rgba(184,64,90,0.4);
+    border-radius: 6px;
+    text-align: center;
+  }
+  .ctx-node-icon { font-size: 20px; margin-bottom: 6px; }
+  .ctx-node-name { font-family: var(--font-sans); font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .ctx-node-desc { font-size: 11px; line-height: 1.4; opacity: 0.8; }
+
+  .anomaly-example {
+    margin-top: 22px; padding: 20px 24px;
+    background: rgba(244,239,230,0.04);
+    border-radius: 6px;
+    max-width: 900px;
+    font-family: var(--font-sans);
+    font-size: 15px; line-height: 1.55;
+  }
+  .anomaly-example .trigger { color: var(--ember); font-weight: 700; font-style: italic; }
+  .anomaly-example .response { color: var(--sage-bright); font-weight: 700; font-style: italic; }
+
+  /* Business Tracker */
+  .tracker-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 24px; }
+  .budget-bars { display: flex; flex-direction: column; gap: 12px; }
+  .budget-bar {
+    background: rgba(244,239,230,0.04);
+    padding: 14px 18px; border-radius: 6px;
+  }
+  .budget-bar-header {
+    display: flex; justify-content: space-between; margin-bottom: 8px;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.15em;
+  }
+  .budget-bar-header .theme-name { color: var(--paper); }
+  .budget-bar-header .pct { color: var(--ember); }
+  .budget-fill-track {
+    height: 6px; background: rgba(244,239,230,0.1); border-radius: 3px; overflow: hidden;
+    position: relative;
+  }
+  .budget-fill {
+    height: 100%; background: var(--ember);
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .budget-fill.over { background: var(--rose); }
+  .budget-bar-outcome {
+    font-size: 12px; line-height: 1.4; opacity: 0.75; margin-top: 6px;
+    font-family: var(--font-sans); font-style: italic;
+  }
+
+  /* ============ SCENE 18: THE 9 MONTHS (REBUILT TIMELINE) ============ */
+  #scene18 { padding: 72px 48px 90px; }
+  #scene18 .scene-inner { max-width: 1300px; }
+  .tl-stage-v2 { margin-top: 18px; }
+  .tl-phase-picker {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-bottom: 22px; max-width: 900px; margin-left: auto; margin-right: auto;
+  }
+  .tl-phase-btn {
+    padding: 14px 16px; border-radius: 4px;
+    background: rgba(244,239,230,0.04);
+    border: 1px solid rgba(244,239,230,0.15);
+    color: var(--paper); cursor: pointer;
+    transition: all 0.25s; text-align: left;
+  }
+  .tl-phase-btn:hover { background: rgba(244,239,230,0.08); }
+  .tl-phase-btn.active {
+    background: var(--ember); border-color: var(--ember);
+    box-shadow: 0 0 24px rgba(217,74,31,0.35);
+  }
+  .tl-phase-btn-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.22em; opacity: 0.7;
+    margin-bottom: 4px;
+  }
+  .tl-phase-btn-title {
+    font-family: var(--font-sans); font-weight: 700; font-size: 17px;
+    line-height: 1.1;
+  }
+  .tl-phase-btn-dates {
+    font-family: var(--font-mono);
+    font-size: 10px; opacity: 0.6; margin-top: 4px;
+  }
+
+  .tl-phase-panel {
+    display: none;
+    animation: phaseIn 0.5s ease-out;
+  }
+  .tl-phase-panel.active { display: block; }
+  @keyframes phaseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .tl-phase-header {
+    display: grid; grid-template-columns: 1fr auto; gap: 24px;
+    align-items: end; margin-bottom: 22px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(244,239,230,0.15);
+  }
+  .tl-phase-headline {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: clamp(28px, 3.2vw, 44px); letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .tl-phase-headline .em { color: var(--ember); font-style: italic; }
+  .tl-phase-summary {
+    font-family: var(--font-sans); font-style: italic;
+    font-size: 17px; line-height: 1.45; opacity: 0.85;
+    max-width: 720px; margin-top: 10px;
+  }
+  .tl-phase-metric { text-align: right; }
+  .tl-phase-metric-num {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: clamp(44px, 5vw, 64px);
+    line-height: 0.9; color: var(--ember); letter-spacing: -0.03em;
+  }
+  .tl-phase-metric-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.22em; color: var(--mute);
+    text-transform: uppercase; margin-top: 4px;
+  }
+
+  .tl-tracks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tl-track {
+    background: rgba(244,239,230,0.04);
+    border-radius: 6px; padding: 16px 18px;
+    border-top: 3px solid var(--ember);
+  }
+  .tl-track.track-systems { border-color: var(--sky-bright); }
+  .tl-track.track-org { border-color: var(--sage-bright); }
+  .tl-track.track-people { border-color: var(--gold); }
+  .tl-track.track-outcomes { border-color: var(--ember); }
+  .tl-track-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.22em;
+    text-transform: uppercase; margin-bottom: 10px; opacity: 0.75;
+  }
+  .tl-track ul { list-style: none; padding: 0; }
+  .tl-track ul li {
+    font-size: 13px; line-height: 1.45;
+    padding: 6px 0 6px 14px; position: relative;
+  }
+  .tl-track ul li::before {
+    content: '›'; position: absolute; left: 0; color: var(--ember);
+    font-weight: 700;
+  }
+  .tl-track ul li.strike {
+    text-decoration: line-through; opacity: 0.5;
+  }
+  .tl-track ul li.strike::before { color: var(--mute); content: '—'; }
+
+  .tl-boundary-note {
+    margin-top: 22px; padding: 14px 20px;
+    background: rgba(217,74,31,0.1);
+    border-left: 3px solid var(--ember); border-radius: 0 4px 4px 0;
+    font-family: var(--font-sans); font-style: italic;
+    font-size: 15px; line-height: 1.5;
+    color: rgba(244,239,230,0.9);
+  }
+  .tl-boundary-note strong { font-style: normal; color: var(--ember); font-weight: 600; }
+
+  /* ============ SCENE 19: MINDSET SHIFT ============ */
+  .mindset-shifts { margin-top: 32px; max-width: 1000px; }
+  .mindset-shift {
+    display: grid; grid-template-columns: 1fr 60px 1fr;
+    gap: 18px; align-items: center;
+    padding: 22px 0;
+    border-bottom: 1px solid rgba(244,239,230,0.1);
+  }
+  .mindset-shift:last-child { border-bottom: none; }
+  .mindset-side { padding: 18px 20px; border-radius: 6px; }
+  .mindset-side.from {
+    background: rgba(244,239,230,0.04);
+    border-left: 2px solid var(--mute);
+  }
+  .mindset-side.to {
+    background: rgba(217,74,31,0.08);
+    border-left: 3px solid var(--ember);
+  }
+  .mindset-side-label {
+    font-family: var(--font-mono);
+    font-size: 9px; letter-spacing: 0.28em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .mindset-side.from .mindset-side-label { color: var(--mute); }
+  .mindset-side.to .mindset-side-label { color: var(--ember); }
+  .mindset-side-main {
+    font-family: var(--font-sans); font-weight: 700;
+    font-size: 18px; line-height: 1.25; margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+  .mindset-side-detail {
+    font-size: 13px; line-height: 1.5; opacity: 0.85;
+  }
+  .mindset-arrow {
+    font-family: var(--font-sans); font-style: italic;
+    font-size: 28px; color: var(--ember);
+    text-align: center;
+  }
+
+  /* ============ SCENE 20: HONEST CONTRACT WITH YOU ============ */
+  .honest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px; max-width: 1100px; }
+  .honest-col h4 {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: 26px; letter-spacing: -0.02em;
+    margin-bottom: 16px;
+  }
+  .honest-col h4 .em { color: var(--ember); font-style: italic; }
+  .honest-col ol {
+    list-style: none; padding: 0; counter-reset: honest;
+  }
+  .honest-col ol li {
+    counter-increment: honest;
+    padding: 14px 0 14px 42px; position: relative;
+    font-size: 15px; line-height: 1.5;
+    border-bottom: 1px solid rgba(244,239,230,0.08);
+  }
+  .honest-col ol li:last-child { border-bottom: none; }
+  .honest-col ol li::before {
+    content: counter(honest, decimal-leading-zero);
+    position: absolute; left: 0; top: 14px;
+    font-family: var(--font-mono);
+    font-size: 11px; letter-spacing: 0.2em;
+    color: var(--ember); font-weight: 600;
+  }
+  .honest-col ol li strong { color: var(--paper); font-weight: 700; }
+  .bg-paper .honest-col ol li strong { color: var(--char); }
+
+  /* ============ SCENE 21: ROLE ============ */
+  .role-picker {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    max-width: 800px; margin: 28px auto 28px;
+  }
+  .role-btn {
+    padding: 14px 12px;
+    background: rgba(244,239,230,0.04);
+    border: 1px solid rgba(244,239,230,0.15);
+    border-radius: 4px; cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.15em;
+    text-transform: uppercase; color: var(--paper);
+    transition: all 0.25s;
+  }
+  .bg-paper .role-btn { color: var(--char); background: var(--paper-deep); }
+  .role-btn:hover { border-color: var(--ember); }
+  .role-btn.active {
+    background: var(--ember); color: var(--paper); border-color: var(--ember);
+  }
+  .role-panel {
+    max-width: 900px; margin: 0 auto;
+    display: none; animation: phaseIn 0.5s ease-out;
+  }
+  .role-panel.active { display: block; }
+  .role-panel h3 {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: 32px; letter-spacing: -0.02em;
+    margin-bottom: 20px;
+  }
+  .role-panel h3 .em { color: var(--ember); font-style: italic; }
+  .role-change-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .role-change-col { padding: 16px 0; }
+  .role-change-col-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.25em;
+    margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 2px solid;
+  }
+  .role-change-col.before .role-change-col-label { color: var(--mute); border-color: var(--mute); }
+  .role-change-col.after .role-change-col-label { color: var(--ember); border-color: var(--ember); }
+  .role-item {
+    font-family: var(--font-sans); font-size: 15px;
+    line-height: 1.4; padding: 8px 0;
+  }
+  .role-change-col.before .role-item {
+    text-decoration: line-through; opacity: 0.5;
+  }
+
+  /* ============ SCENE 22: CLOSING ============ */
+  .closing { text-align: center; max-width: 900px; margin: auto; }
+  .closing-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12px; letter-spacing: 0.4em;
+    color: var(--ember); text-transform: uppercase;
+    margin-bottom: 28px;
+  }
+  .closing h2 {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: clamp(40px, 6.5vw, 88px);
+    line-height: 0.95; letter-spacing: -0.03em;
+    margin-bottom: 28px;
+  }
+  .closing h2 .em { color: var(--ember); font-style: italic; }
+  .closing-quote {
+    font-family: var(--font-sans); font-style: italic;
+    font-weight: 300; font-size: clamp(18px, 2vw, 24px);
+    line-height: 1.5; color: rgba(244,239,230,0.85);
+    margin-bottom: 36px; max-width: 700px;
+    margin-left: auto; margin-right: auto;
+  }
+  .honest-bar {
+    display: inline-block; padding: 10px 22px;
+    background: rgba(217,74,31,0.15);
+    border: 1px solid var(--ember); border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px; letter-spacing: 0.22em;
+    color: var(--ember-bright); margin-bottom: 28px;
+  }
+  .commit-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 28px; max-width: 800px; margin: 40px auto 0;
+  }
+  .commit-stat {
+    padding: 22px 14px;
+    border-top: 1px solid rgba(244,239,230,0.2);
+  }
+  .commit-stat-num {
+    font-family: var(--font-sans); font-weight: 900;
+    font-size: clamp(38px, 4.5vw, 58px);
+    line-height: 1; color: var(--ember);
+    letter-spacing: -0.02em;
+  }
+  .commit-stat-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(244,239,230,0.7);
+    margin-top: 8px;
+  }
+  .restart-btn {
+    margin-top: 40px; background: var(--ember);
+    color: var(--paper); border: none;
+    padding: 16px 34px;
+    font-family: var(--font-mono);
+    font-size: 12px; letter-spacing: 0.3em;
+    text-transform: uppercase; cursor: pointer;
+    transition: background 0.2s;
+  }
+  .restart-btn:hover { background: var(--ember-bright); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .scene { padding: 80px 24px 90px; }
+    .hud { padding: 10px 14px; }
+    .nav-prev { left: 14px; }
+    .nav-next { right: 14px; }
+    .types-grid { grid-template-columns: 1fr 1fr; }
+    .contract-grid, .compare-grid, .squad-layout { grid-template-columns: 1fr; }
+    .lifecycle-steps { flex-direction: column; gap: 6px; }
+    .lifecycle-step { clip-path: none !important; margin-right: 0 !important; }
+    .anatomy-labels { grid-template-columns: 1fr 1fr; }
+    .hero-meta { position: static; margin-top: 40px; text-align: left; }
+    .systems-overview-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; }
+    .sys-overview-card.span-2 { grid-column: span 1; }
+    .sys-phases-timeline, .security-grid, .rule-grid, .coord-evolution, .ctx-flow, .tracker-layout, .mie-metrics { grid-template-columns: 1fr; }
+    .layer-row { grid-template-columns: 40px 1fr; row-gap: 4px; }
+    .layer-row > *:nth-child(3), .layer-row > *:nth-child(4) { grid-column: 1 / -1; }
+    .tl-phase-picker { grid-template-columns: 1fr; }
+    .tl-tracks { grid-template-columns: 1fr 1fr; }
+    .tl-phase-header { grid-template-columns: 1fr; }
+    .tl-phase-metric { text-align: left; margin-top: 10px; }
+    .mindset-shift { grid-template-columns: 1fr; }
+    .mindset-arrow { display: none; }
+    .honest-grid { grid-template-columns: 1fr; }
+    .role-picker { grid-template-columns: repeat(2, 1fr); }
+    .role-change-grid { grid-template-columns: 1fr; }
+    .commit-stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="hud" id="hud">
+  <div class="hud-left">
+    <div>
+      <div class="brand">MBI · AI Transformation Delivery Model</div>
+      <div class="progress-track" id="progressTrack"></div>
+    </div>
+  </div>
+  <div class="hud-right">
+    <div class="chapter-label" id="chapterLabel">CH 01 / 22</div>
+    <button class="edit-toggle" id="editToggle" aria-label="Edit mode" title="Edit mode (E)">⚙</button>
+    <button class="edit-download" id="editDownload" aria-label="Download edited HTML" title="Download edited HTML">↓</button>
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- ==================== SCENE 1: TITLE ==================== -->
+  <section class="scene active bg-warm" id="scene1">
+    <div class="scene-inner">
+      <div class="date-stamp">MBI · AI Transformation Delivery Model</div>
+      <h1 class="hero-title">
+        <span class="word">AI</span> <span class="word">Transformation.</span> <span class="word">Built around you.</span>
+      </h1>
+      <p class="hero-sub">We don't deliver technology. We change how your company decides, executes, and earns. AI is the tool in this process - the operating model is what changes.</p>
+    </div>
+    <div class="hero-meta">
+      For CEO &amp; Board<br>
+      Strategy · Architecture · Delivery<br>
+      Iterative · measurable · transferable
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 2: WHERE AI ACTUALLY LIVES TODAY ==================== -->
+  <section class="scene bg-paper" id="scene2">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 01 · The premise</div>
+      <h2 class="h-display">Where AI <span class="em">actually lives today.</span></h2>
+      <p class="body-text">Each square is one work task across the company. Click. You'll see how much of the real work AI handles in most companies today - and how much remains untouched by an operating model that wasn't built for AI.</p>
+
+      <div class="day-labels">
+        <span>Strategy</span><span>Decisions</span><span>Operations</span><span>Reports</span>
+      </div>
+      <div class="day-grid" id="dayGrid"></div>
+
+      <button class="reveal-btn" id="revealBtn">Show where AI ends today</button>
+
+      <div class="stat-reveal" id="statReveal">Level 1–2</div>
+      <div class="stat-caption" id="statCaption">- that's where AI ends today in most companies. Magenta cells are tasks AI handles today (writing, research, summarization). The rest waits until the operating model changes. That's what this transformation is about.</div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 3: AI-FIRST ORGANIZATION ==================== -->
+  <section class="scene bg-dark" id="scene3">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 01 · What AI-first means</div>
+      <h2 class="h-display">What is an <span class="em">AI-first</span> organization?</h2>
+      <p class="body-text">It's not a company that "uses AI." It's a company built around AI - it decides on data, executes in hours, and every worker has AI agents next to them doing real work. Specifically:</p>
+
+      <div class="mission-card">
+        <div class="mission-card-header">
+          <div class="mission-id">COMPANY · AI-FIRST OPERATING STATE</div>
+          <div class="mission-status">TARGET STATE</div>
+        </div>
+        <div class="mission-title">Decisions on live data. A hybrid team of people and agents. Operations automated. People handle what machines can't - and every one of them uses AI daily.</div>
+        <div class="mission-fields">
+          <div class="mission-field-label">Decisions</div>
+          <div class="mission-field-value"><strong>On data, not gut feel</strong> - unit economics, run rate, and margins are visible in real time. Leadership decides faster and more explicitly.</div>
+          <div class="mission-field-label">Workforce</div>
+          <div class="mission-field-value"><strong>People + AI agents</strong> - agents cover sales support, reporting, content, operations. People orchestrate, validate, decide.</div>
+          <div class="mission-field-label">Execution</div>
+          <div class="mission-field-value">Processes that used to take weeks run in hours. External services replaced by internal agents. Operations are autonomous with human oversight.</div>
+          <div class="mission-field-label">Culture</div>
+          <div class="mission-field-value">Every employee - from CEO to junior - uses AI daily. Not knowing how to orchestrate AI in 12 months will be like not knowing how to use email today.</div>
+        </div>
+      </div>
+
+      <div class="anatomy-labels">
+        <div class="anatomy-label">
+          <div class="anatomy-label-num">01</div>
+          <div class="anatomy-label-text">The operating model is the primary subject of change</div>
+        </div>
+        <div class="anatomy-label">
+          <div class="anatomy-label-num">02</div>
+          <div class="anatomy-label-text">AI is a layer, not a project</div>
+        </div>
+        <div class="anatomy-label">
+          <div class="anatomy-label-num">03</div>
+          <div class="anatomy-label-text">Hybrid team - people orchestrate agents</div>
+        </div>
+        <div class="anatomy-label">
+          <div class="anatomy-label-num">04</div>
+          <div class="anatomy-label-text">Everyone is AI-first, every day</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 4: 6 RETURN AREAS ==================== -->
+  <section class="scene bg-dark" id="scene4">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 01 · Where it pays back</div>
+      <h2 class="h-display">Six areas where the transformation <span class="em">pays back.</span></h2>
+      <p class="body-text">Not one dramatic PoC. Six parallel fronts where AI immediately produces value once the technical layers are built and the operating model has changed. Each lives in several concrete use cases.</p>
+
+      <div class="types-grid">
+
+        <div class="type-card">
+          <span class="type-tag feature">Substitution</span>
+          <div class="type-title">Replacing external services with internal AI agents - content, copywriting, design, customer support, research.</div>
+          <div class="type-meta">Impact: <strong>Costs</strong><br>Horizon: months<br>Risk: low</div>
+        </div>
+
+        <div class="type-card">
+          <span class="type-tag bug">Automation</span>
+          <div class="type-title">Processes in back-office, finance, HR, and operations running autonomously. People only where machines can't suffice.</div>
+          <div class="type-meta">Impact: <strong>Capacity</strong><br>Horizon: months<br>Risk: medium</div>
+        </div>
+
+        <div class="type-card">
+          <span class="type-tag debt">Decisions</span>
+          <div class="type-title">Leadership has live data on unit economics, run rate, team performance. Decides in hours, not quarters.</div>
+          <div class="type-meta">Impact: <strong>Speed</strong><br>Horizon: weeks<br>Risk: low</div>
+        </div>
+
+        <div class="type-card">
+          <span class="type-tag infra">AI Workforce</span>
+          <div class="type-title">Specialized agents for sales, marketing, reporting, ops. Working 24/7, integrated into company systems.</div>
+          <div class="type-meta">Impact: <strong>Revenue + costs</strong><br>Horizon: quarters<br>Risk: medium</div>
+        </div>
+
+        <div class="type-card">
+          <span class="type-tag research">Governance</span>
+          <div class="type-title">Safe, monitored, auditable use of AI across the entire company. Compliance as a byproduct.</div>
+          <div class="type-meta">Impact: <strong>Risk</strong><br>Horizon: continuous<br>Risk: critical without it</div>
+        </div>
+
+        <div class="type-card">
+          <span class="type-tag incident">Scaling</span>
+          <div class="type-title">Growth without linearly adding people. Marginal cost of the next customer drops toward zero.</div>
+          <div class="type-meta">Impact: <strong>Margin</strong><br>Horizon: years<br>Risk: competitive necessity</div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 5: OPERATING PRINCIPLE ==================== -->
+  <section class="scene bg-warm" id="scene5">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 02 · Our operating principle</div>
+      <h2 class="h-display">Business first. <span class="em">Architecture follows.</span></h2>
+      <p class="body-text">Most AI projects start with technology and look for a problem. We start with how the company makes money, and only then deploy architecture, data, and AI. This order isn't negotiable - without it, the transformation ends as a collection of isolated tools.</p>
+
+      <div class="contract-grid">
+
+        <div class="contract-doc">
+          <h4>What this transformation is NOT</h4>
+          <div class="contract-section">
+            <div class="contract-section-label">It's not buying tools</div>
+            <div class="contract-section-body">Company-wide ChatGPT licenses on their own don't change the operating model. Without context, connectivity, and redefined processes, AI stays at Level 1.</div>
+          </div>
+          <div class="contract-section">
+            <div class="contract-section-label">It's not a PoC</div>
+            <div class="contract-section-body">Generic proofs-of-concept without ties to revenue or costs are expensive entertainment. We build production workflows from week one.</div>
+          </div>
+          <div class="contract-section">
+            <div class="contract-section-label">It's not an IT project</div>
+            <div class="contract-section-body">This is a managed change in how the company functions. The sponsor is the CEO or COO, not the CIO. Architecture, data, and AI come to the table only after the business does.</div>
+          </div>
+          <div class="contract-section">
+            <div class="contract-section-label">It's not one-shot</div>
+            <div class="contract-section-body">Iterative cycle: understand → design → deploy → measure → adjust. Each step validated against the company's real operation.</div>
+          </div>
+        </div>
+
+        <div class="contract-rules">
+          <div class="contract-rule">
+            <div class="contract-rule-num">01 · Who</div>
+            <div class="contract-rule-title">The sponsor is business, not IT.</div>
+            <div class="contract-rule-body">We work directly with the CEO, COO, and leadership team. AI transformation without C-level sponsorship ends as a technology project with no impact.</div>
+          </div>
+          <div class="contract-rule">
+            <div class="contract-rule-num">02 · What</div>
+            <div class="contract-rule-title">We don't wait for perfect data.</div>
+            <div class="contract-rule-body">The goal is to quickly create a model accurate enough to base decisions on. We refine iteratively, not before launch.</div>
+          </div>
+          <div class="contract-rule">
+            <div class="contract-rule-num">03 · How</div>
+            <div class="contract-rule-title">Architecture derived from business.</div>
+            <div class="contract-rule-body">No predefined stack. SaaS vs. services, scale, security, on-prem - these parameters determine the technology, not the other way around.</div>
+          </div>
+          <div class="contract-rule">
+            <div class="contract-rule-num">04 · For whom</div>
+            <div class="contract-rule-title">We hand ownership back to you.</div>
+            <div class="contract-rule-body">We don't build dependency. Your people are part of the implementation, know-how stays inside the company. We then monitor and optimize.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 6: 5 LEVELS OF AI ==================== -->
+  <section class="scene bg-dark" id="scene6">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 03 · Educational framework</div>
+      <h2 class="h-display">5 Levels <span class="em">of AI.</span></h2>
+      <p class="body-text">Five maturity levels of how AI works inside a company. Click a level. Most companies today live between Level 1 and 2. ROI starts at Level 3, operating model transformation at Level 4.</p>
+
+      <div class="lifecycle-steps" id="lifecycleSteps">
+        <div class="lifecycle-step active" data-step="1"><div class="lifecycle-num">L1</div><div class="lifecycle-title">Prompting</div></div>
+        <div class="lifecycle-step" data-step="2"><div class="lifecycle-num">L2</div><div class="lifecycle-title">Context</div></div>
+        <div class="lifecycle-step" data-step="3"><div class="lifecycle-num">L3</div><div class="lifecycle-title">Execution</div></div>
+        <div class="lifecycle-step" data-step="4"><div class="lifecycle-num">L4</div><div class="lifecycle-title">Orchestration</div></div>
+        <div class="lifecycle-step" data-step="5"><div class="lifecycle-num">L5</div><div class="lifecycle-title">Autonomous</div></div>
+      </div>
+
+      <div class="lifecycle-desc" id="lifecycleDesc">
+        <h4>L1 · <span class="em">Prompting (Answers)</span></h4>
+        <p>AI as a reactive tool. A human gives input, the system generates output, the interaction ends. No memory, no connection to company systems. Value: speed in isolated tasks (writing, summarization, research). Limit: AI has no context and can't act. Every interaction starts from zero. This is where most companies are today.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 7: BEFORE / AFTER ORGANIZATION ==================== -->
+  <section class="scene bg-violet" id="scene7">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 03 · What changes in the organization</div>
+      <h2 class="h-display">What you see <span class="em">before and after.</span></h2>
+      <p class="body-text">The difference between a Level 1-2 company and a Level 4 company isn't "how many AI tools they have." It's what an ordinary day looks like. Here's the concrete contrast.</p>
+
+      <div class="compare-grid">
+        <div class="compare-card before">
+          <div class="compare-label">Today · company without an AI layer</div>
+          <h4>AI is an individual's tool. The way the company works stays the same.</h4>
+          <ul class="compare-list">
+            <li>Someone writes emails in ChatGPT - just for themselves</li>
+            <li>Decisions in monthly cycles on stale data</li>
+            <li>External vendors for content, copy, support, reporting</li>
+            <li>Operations consume 60-80 % of people's capacity</li>
+            <li>New AI use cases emerge ad-hoc, with no connection</li>
+            <li>Security is taboo or there are no rules</li>
+          </ul>
+        </div>
+        <div class="compare-card after">
+          <div class="compare-label">After transformation · AI-first company</div>
+          <h4>AI is a layer of the company. People orchestrate, agents execute.</h4>
+          <ul class="compare-list">
+            <li>Every employee orchestrates their own agents daily</li>
+            <li>Leadership decides on live data in hours</li>
+            <li>External services replaced by internal agents</li>
+            <li>Operations autonomous, people on strategy and exceptions</li>
+            <li>New use cases built on a shared platform</li>
+            <li>Risk management, monitoring, and audit as a byproduct</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="vlastník-quote">This change is 30 % technological and 70 % organizational. That's why a business sponsor leads the transformation, and only then do architecture, data, and AI come in.</div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 8: AI WORKFORCE ==================== -->
+  <section class="scene bg-cool" id="scene8">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 03 · Hybrid organization</div>
+      <h2 class="h-display">AI Workforce. <span class="em">People + agents.</span></h2>
+      <p class="body-text">The target state isn't "people with better tools." It's a hybrid organization where specialized AI agents work alongside human teams. People orchestrate, validate, decide. Agents do the real work - 24/7, at scale, with a human owner.</p>
+
+      <div class="org-legend">
+        <span class="org-legend-item human"><span class="org-legend-dot"></span>Human - enhanced by AI</span>
+        <span class="org-legend-item agent"><span class="org-legend-dot"></span>AI agent - governed by human</span>
+      </div>
+
+      <div class="orgchart">
+        <div class="org-tier org-tier-2">
+          <div class="org-branch">
+            <div class="org-node human">
+              <div class="org-node-role">Human team</div>
+              <div class="org-node-name">Status quo</div>
+            </div>
+            <div class="org-agents">
+              <div class="org-node person"><span class="org-tag-person">PERSON</span>Manager</div>
+              <div class="org-node person"><span class="org-tag-person">PERSON</span>Specialist</div>
+              <div class="org-node person"><span class="org-tag-person">PERSON</span>Analyst</div>
+              <div class="org-node person"><span class="org-tag-person">PERSON</span>Coordinator</div>
+            </div>
+          </div>
+
+          <div class="org-branch">
+            <div class="org-node human">
+              <div class="org-node-role">Hybrid team</div>
+              <div class="org-node-name">Human + agents</div>
+            </div>
+            <div class="org-agents">
+              <div class="org-node person"><span class="org-tag-person">PERSON</span>Manager</div>
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Briefs</div>
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Qualification</div>
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Reporting</div>
+            </div>
+          </div>
+
+          <div class="org-branch">
+            <div class="org-node human">
+              <div class="org-node-role">Agent team</div>
+              <div class="org-node-name">Human-governed</div>
+            </div>
+            <div class="org-agents">
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Coordinator</div>
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Specialist</div>
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Analyst</div>
+              <div class="org-node agent"><span class="org-tag">AGENT</span>Reporting</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="growth-note" style="margin-top: 36px;">
+        <strong>Why it works this way.</strong> Three modes of team composition. On the left, the status quo - a fully human team. In the middle, a hybrid - a human leader with AI agents under them. On the right, an agent team governed by a human at the company level. The middle is where most early-phase value comes from. Each AI agent has a human owner responsible for its outputs, prompts, data access, and tuning. Marginal cost of additional capacity drops toward zero; growth stops being linearly dependent on hiring.
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 9: MBI DELIVERY MODEL OVERVIEW ==================== -->
+  <section class="scene bg-paper" id="scene9">
+    <div class="scene-inner">
+      <div class="systems-intro">
+        <div class="kicker">Chapter 04 · MBI Delivery Model</div>
+        <h2 class="h-display">Seven phases. <span class="em">One iterative cycle.</span></h2>
+        <p class="systems-intro-caption" style="color: var(--char);">How we actually deliver the transformation. Seven phases that repeat cyclically - from understanding the business to continuous optimization. Each phase has a clear output and measurable business impact. Click a phase for detail.</p>
+      </div>
+
+      <div class="systems-overview-grid" id="modulesGrid">
+        <div class="sys-overview-card span-2" data-color="sky" data-jump="10">
+          <div><div class="sys-num">PHASE 01</div><div class="sys-name">Discovery &amp; Unit Economics</div></div>
+          <div class="sys-tagline">Understand how the company actually makes money.</div>
+        </div>
+        <div class="sys-overview-card" data-color="ember" data-jump="11">
+          <div><div class="sys-num">PHASE 02</div><div class="sys-name">Decision Ownership</div></div>
+          <div class="sys-tagline">Redefining responsibilities and operating model.</div>
+        </div>
+        <div class="sys-overview-card" data-color="gold" data-jump="13">
+          <div><div class="sys-num">PHASE 03</div><div class="sys-name">Architecture</div></div>
+          <div class="sys-tagline">Stack derived from business context.</div>
+        </div>
+        <div class="sys-overview-card" data-color="sage" data-jump="14">
+          <div><div class="sys-num">PHASE 04</div><div class="sys-name">Use Cases</div></div>
+          <div class="sys-tagline">Production workflows with direct impact.</div>
+        </div>
+        <div class="sys-overview-card" data-color="violet" data-jump="15">
+          <div><div class="sys-num">PHASE 05</div><div class="sys-name">AI Workforce</div></div>
+          <div class="sys-tagline">Hybrid organization of people and agents.</div>
+        </div>
+        <div class="sys-overview-card span-2" data-color="rose" data-jump="16">
+          <div><div class="sys-num">PHASE 06</div><div class="sys-name">Enablement &amp; Context Platform</div></div>
+          <div class="sys-tagline">People become AI-first. Company memory is shared.</div>
+        </div>
+        <div class="sys-overview-card span-2" data-color="char" data-jump="17">
+          <div><div class="sys-num">PHASE 07</div><div class="sys-name">Monitoring &amp; Continuous Optimization</div></div>
+          <div class="sys-tagline">Security, governance, optimization, ownership transfer.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 10: PHASE 01 - DISCOVERY ==================== -->
+  <section class="scene bg-cool" id="scene10">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">PHASE 01 of 7</span>
+        <span class="sys-header-rozsah">Discovery &amp; Unit Economics</span>
+      </div>
+      <h2 class="h-display">Understand <span class="em">how the company earns.</span></h2>
+      <p class="sys-lede">We start where it hurts most: with how the company actually makes money. Not declaratively. Actually. We break down revenue model, pricing, deal structure, unit economics. In this phase it typically becomes clear that decisions run on simplified metrics that don't match reality.</p>
+
+      <p class="body-text">The goal isn't an academic exercise but a minimum data foundation on which decisions can be built. We don't wait for perfect data - we create a sufficiently accurate model fast and refine it iteratively.</p>
+
+      <div class="sys-phases-timeline">
+        <div class="sys-phase">
+          <div class="sys-phase-label">Weeks 1-2</div>
+          <div class="sys-phase-headline">Revenue map.</div>
+          <div class="sys-phase-detail">Revenue breakdown by product, customer segment, channel. Pricing structure, contract terms, retention. Where the company earns most and least - and why.</div>
+        </div>
+        <div class="sys-phase">
+          <div class="sys-phase-label">Weeks 2-4</div>
+          <div class="sys-phase-headline">Unit economics.</div>
+          <div class="sys-phase-detail">Customer acquisition costs, cost to serve, marginal cost of the next unit. Real margin - not the one in the report, but the one after all hidden costs. Run rate &amp; cash burn.</div>
+        </div>
+        <div class="sys-phase">
+          <div class="sys-phase-label">Weeks 4-6</div>
+          <div class="sys-phase-headline">Operating data baseline.</div>
+          <div class="sys-phase-detail">Minimum data foundation for decisions - team productivity, capacity allocation, output quality. Prepared so that further phases can build on it.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 11: PHASE 02 - DECISION OWNERSHIP ==================== -->
+  <section class="scene bg-warm" id="scene11">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">PHASE 02 of 7</span>
+        <span class="sys-header-rozsah">Decision Ownership &amp; Operating Model</span>
+      </div>
+      <h2 class="h-display">Who decides <span class="em">what.</span></h2>
+      <p class="sys-lede">Once a data foundation exists, the transformation moves to decisions. The key output is a redefinition of responsibilities - every area of the company has clearly defined goals, metrics, and one person accountable for the output. Structural problems that had stayed hidden often surface here.</p>
+
+      <div class="layers-stack">
+        <div class="layer-row">
+          <div class="layer-num">01</div>
+          <div class="layer-name">Decision map</div>
+          <div class="layer-what">A map of all key decisions - who formally makes them today, who really makes them, and who should make them. Often these aren't the same three people.</div>
+          <div class="layer-phase d1">Input</div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-num">02</div>
+          <div class="layer-name">Ownership redefinition</div>
+          <div class="layer-what">For each area (delivery, sales, marketing, finance, ops) one concrete owner with explicit goals and metrics. No shared responsibilities for KPIs.</div>
+          <div class="layer-phase d1">Weeks 1-3</div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-num">03</div>
+          <div class="layer-name">Explicit operating rules</div>
+          <div class="layer-what">The rules by which the company actually functions, documented and shared. Implicit functioning ("we've always done it this way") ends. Leadership pushes for consistent application.</div>
+          <div class="layer-phase d2">Weeks 3-6</div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-num">04</div>
+          <div class="layer-name">Leadership alignment</div>
+          <div class="layer-what">We work directly with the C-level. Without C-level sponsorship the transformation stays at the level of tools. This part isn't delegable.</div>
+          <div class="layer-phase d2">Continuous</div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-num">05</div>
+          <div class="layer-name">Surfaced inefficiencies</div>
+          <div class="layer-what">The mere availability of data exposes structural problems - role mismatches, duplicate processes, empty goals. These inputs shape the next phases.</div>
+          <div class="layer-phase d2">Output</div>
+        </div>
+      </div>
+
+      <p class="body-text" style="margin-top: 28px;">Without this step the transformation stays at the level of tools. A company with a good AI layer and a bad operating model achieves half the impact - and risks the failure of AI projects being blamed on technology rather than unreadiness.</p>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 12: 3 ENABLEMENT LAYERS ==================== -->
+  <section class="scene bg-dark" id="scene12">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">Technical readiness</span>
+        <span class="sys-header-rozsah">Connectivity · Context · Capabilities</span>
+      </div>
+      <h2 class="h-display">Three layers without which <span class="em">AI won't move the company.</span></h2>
+      <p class="sys-lede">5 Levels describes what AI does. These three layers determine whether it can even work in a real company. Without them, most implementations get stuck at Level 1-2. With them, the company moves to Level 4 - and gains production value.</p>
+
+      <div class="enablement-grid">
+        <div class="enablement-col">
+          <div class="enablement-head">
+            <div class="enablement-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="10" cy="10" r="3.5"/>
+                <circle cx="30" cy="10" r="3.5"/>
+                <circle cx="10" cy="30" r="3.5"/>
+                <circle cx="30" cy="30" r="3.5"/>
+                <circle cx="20" cy="20" r="4"/>
+                <line x1="13" y1="11" x2="17" y2="17"/>
+                <line x1="27" y1="11" x2="23" y2="17"/>
+                <line x1="13" y1="29" x2="17" y2="23"/>
+                <line x1="27" y1="29" x2="23" y2="23"/>
+              </svg>
+            </div>
+            <div class="enablement-num">Layer 01</div>
+          </div>
+          <h4><span class="em">Connectivity</span></h4>
+          <p class="enablement-lede">Defines whether AI can act.</p>
+          <p>Systems must be exposed so agents can work with them - programmatic interfaces (APIs, MCP servers, CLI). Without Connectivity, AI stays in the chat window.</p>
+          <ul>
+            <li>APIs and MCP servers as standard, not the exception</li>
+            <li>Agents read data, trigger actions, orchestrate workflows across tools</li>
+            <li>Shift from "AI as chat" to "AI as operator"</li>
+            <li>Without this layer: AI only answers questions</li>
+          </ul>
+        </div>
+
+        <div class="enablement-col">
+          <div class="enablement-head">
+            <div class="enablement-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <ellipse cx="20" cy="11" rx="12" ry="4"/>
+                <path d="M8 11 v8 c0 2.2 5.4 4 12 4 s12-1.8 12-4 v-8"/>
+                <path d="M8 19 v8 c0 2.2 5.4 4 12 4 s12-1.8 12-4 v-8"/>
+              </svg>
+            </div>
+            <div class="enablement-num">Layer 02</div>
+          </div>
+          <h4><span class="em">Context</span></h4>
+          <p class="enablement-lede">Defines whether AI understands the company.</p>
+          <p>The organization's structured, persistent memory - repositories, documents, data models, meeting notes, institutional know-how. A single source of truth that agents access.</p>
+          <ul>
+            <li>Repositories, shared drives, documentation, data models, notes</li>
+            <li>Organized so agents can read, interpret, and use it</li>
+            <li>Continuity across interactions - no starting from zero</li>
+            <li>Without this layer: AI is generic, not company-specific</li>
+          </ul>
+        </div>
+
+        <div class="enablement-col">
+          <div class="enablement-head">
+            <div class="enablement-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="20,5 31,11 31,23 20,29 9,23 9,11"/>
+                <polygon points="14,15 20,18 20,25 14,22"/>
+                <polygon points="26,15 20,18 20,25 26,22"/>
+              </svg>
+            </div>
+            <div class="enablement-num">Layer 03</div>
+          </div>
+          <h4><span class="em">Capabilities</span></h4>
+          <p class="enablement-lede">Defines what AI actually can do.</p>
+          <p>A library of reusable skills, workflows, and agents. Specialized agents for specific roles, predefined workflows for sales / reporting / ops. They standardize problem-solving.</p>
+          <ul>
+            <li>Specialized agents for specific roles and processes</li>
+            <li>Predefined workflows that standardize problem-solving</li>
+            <li>New use cases emerge by composing existing capabilities</li>
+            <li>Without this layer: AI use stays ad-hoc</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 13: PHASE 03 - ARCHITECTURE ==================== -->
+  <section class="scene bg-warm" id="scene13">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">PHASE 03 of 7</span>
+        <span class="sys-header-rozsah">Architecture derived from business</span>
+      </div>
+      <h2 class="h-display">Architecture derived <span class="em">from business.</span></h2>
+      <p class="sys-lede">We don't bring a predefined stack. Architecture comes from business context - only then do we deploy specific technologies. The same principles lead to different implementations in a SaaS company versus a project studio, different in on-prem versus cloud-native.</p>
+
+      <div class="rule-grid">
+        <div class="rule-panel day1">
+          <div class="rule-panel-kicker">Input parameters</div>
+          <h4>Business context determines the technology.</h4>
+          <p><strong>What we ask:</strong> Does the company sell SaaS or project services? What growth do we expect? What are the requirements for security and risk management? Does it need to run on-premise? How does it handle customer data? Who will further develop the solution?</p>
+          <p>These parameters fundamentally change the design of the data platform, integration layer, and AI deployment approach. The same toolset that works for a startup is the wrong choice for a regulated enterprise - and vice versa.</p>
+        </div>
+        <div class="rule-panel later">
+          <div class="rule-panel-kicker">Design &amp; deployment</div>
+          <h4>Built for incremental layering.</h4>
+          <p><strong>Three layers:</strong> data platform (Connectivity), context layer (Context), runtime for agents and workflows (Capabilities). Each deployed iteratively, each usable on its own, together forming a working whole.</p>
+          <p>The design is scalable long-term - new use cases are added by composing existing capabilities, not by rebuilding foundations. We avoid architectural decisions that mean a full rebuild a year later.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 14: PHASE 04 - USE CASES ==================== -->
+  <section class="scene bg-sage" id="scene14">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">PHASE 04 of 7</span>
+        <span class="sys-header-rozsah">Production use cases, not PoCs</span>
+      </div>
+      <h2 class="h-display">Use cases. <span class="em">Production. Not PoCs.</span></h2>
+      <p class="sys-lede">We avoid generic proofs-of-concept. We target areas with direct impact on costs or revenue. Use cases aren't isolated - they're designed as part of a system where components build on each other and share context. Three typical waves.</p>
+
+      <div class="coord-evolution">
+        <div class="coord-stage s1">
+          <span class="phase-chip">Wave 01</span>
+          <h4>Substitution</h4>
+          <ul>
+            <li>Replacing external services with internal agents</li>
+            <li>Content, copywriting, design, customer support</li>
+            <li>Fast, visible cost-out, low risk</li>
+            <li>Validating technical layer readiness</li>
+            <li>Typically the first 2-3 months</li>
+          </ul>
+        </div>
+        <div class="coord-stage s2">
+          <span class="phase-chip">Wave 02</span>
+          <h4>Operations automation</h4>
+          <ul>
+            <li>Admin, finance, HR, and operational processes</li>
+            <li>Sales support - lead qualification, follow-up</li>
+            <li>Reporting - automated generation + interpretation</li>
+            <li>Processes running autonomously with human oversight</li>
+            <li>Months 3-6, human capacity frees up</li>
+          </ul>
+        </div>
+        <div class="coord-stage s3">
+          <span class="phase-chip">Wave 03</span>
+          <h4>Strategic layer</h4>
+          <ul>
+            <li>AI workforce in the company's core processes</li>
+            <li>Decision support for leadership</li>
+            <li>Pricing, segmentation, customer success</li>
+            <li>Data-driven product optimization</li>
+            <li>Month 6+, impact on revenue and margin</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 15: PHASE 05 - AI WORKFORCE ==================== -->
+  <section class="scene bg-violet" id="scene15">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">PHASE 05 of 7</span>
+        <span class="sys-header-rozsah">AI Workforce - hybrid organization</span>
+      </div>
+      <h2 class="h-display">AI Workforce. <span class="em">Measurable. Managed.</span></h2>
+      <p class="sys-lede">Specialized AI agents work alongside the human team, covering selected roles or processes. They aren't add-ons - they're full members of the organization. They have their own KPIs, audit trail, and place in reporting. Each agent has a human owner and measurable output.</p>
+
+      <div class="mie-profile">
+        <div class="mie-profile-header">
+          <div class="mie-profile-name">Hybrid team · sample profile</div>
+          <div class="mie-profile-trend">↗ STABLE</div>
+        </div>
+        <div class="mie-metrics">
+          <div class="mie-metric">
+            <div class="mie-metric-label">AI agents in production</div>
+            <div class="mie-metric-value">12</div>
+            <div class="mie-metric-detail">Sales · Ops · Reporting · Content</div>
+          </div>
+          <div class="mie-metric">
+            <div class="mie-metric-label">Role coverage</div>
+            <div class="mie-metric-value">Broad</div>
+            <div class="mie-metric-detail">Roles covered by agents: 6 of 18</div>
+          </div>
+          <div class="mie-metric">
+            <div class="mie-metric-label">Output quality</div>
+            <div class="mie-metric-value">High</div>
+            <div class="mie-metric-detail">Human review pass rate</div>
+          </div>
+          <div class="mie-metric">
+            <div class="mie-metric-label">Latency</div>
+            <div class="mie-metric-value">Hours</div>
+            <div class="mie-metric-detail">Processes once days → hours</div>
+          </div>
+          <div class="mie-metric">
+            <div class="mie-metric-label">Human capacity</div>
+            <div class="mie-metric-value">Released</div>
+            <div class="mie-metric-detail">Operations → strategy</div>
+          </div>
+          <div class="mie-metric">
+            <div class="mie-metric-label">Audit &amp; governance</div>
+            <div class="mie-metric-value">Built-in</div>
+            <div class="mie-metric-detail">Every action logged</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="antigaming">
+        <strong>Key: every agent has a human owner.</strong> This isn't anonymous automation. Every agent has one person responsible for the quality of its outputs, its prompts, its data access, its tuning. When an agent fails, it's not a "system bug" - it's a specific owner's mistake. This gives us measurability and accountability equal to a human team.
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 16: PHASE 06 - ENABLEMENT + CONTEXT ==================== -->
+  <section class="scene bg-dark" id="scene16">
+    <div class="scene-inner">
+      <div class="sys-header">
+        <span class="sys-header-num">PHASE 06 of 7</span>
+        <span class="sys-header-rozsah">Enablement &amp; Context Platform</span>
+      </div>
+      <h2 class="h-display">People become AI-first. <span class="em">The company has memory.</span></h2>
+      <p class="sys-lede">A critical part of the transformation that can't be skipped: every employee - from CEO to junior - must use AI daily in their work. In parallel, a shared context layer is built that makes individuals and agents one orchestrated organism.</p>
+
+      <div class="ctx-flow">
+        <div class="ctx-node">
+          <div class="ctx-node-icon">⇶</div>
+          <div class="ctx-node-name">Feeder</div>
+          <div class="ctx-node-desc">Automatic ingestion of documents, meetings, code, data models</div>
+        </div>
+        <div class="ctx-node">
+          <div class="ctx-node-icon">◉</div>
+          <div class="ctx-node-name">Knowledge Graph</div>
+          <div class="ctx-node-desc">Structured map of decisions, people, domains, processes</div>
+        </div>
+        <div class="ctx-node">
+          <div class="ctx-node-icon">✎</div>
+          <div class="ctx-node-name">Training</div>
+          <div class="ctx-node-desc">Training for every role - from CEO to junior, based on real work</div>
+        </div>
+        <div class="ctx-node">
+          <div class="ctx-node-icon">⏱</div>
+          <div class="ctx-node-name">Daily Practice</div>
+          <div class="ctx-node-desc">AI is the default part of daily work, not an optional add-on</div>
+        </div>
+      </div>
+
+      <div class="anomaly-example">
+        <p style="margin-bottom: 12px;"><span class="trigger">Concretely: </span>A sales manager has their own agent that overnight prepares briefs for tomorrow's meetings - from CRM, email history, public client data. The marketing team has agents for generating and qualifying campaigns. The CEO has agents for daily reports and anomalies in unit economics.</p>
+        <p><span class="response">What this requires: </span>People must know how to assign agents, validate, and iterate. It's not "click around in ChatGPT" - it's a basic skill every employee learns during the first 60 days of the transformation. Without it the platform stays unused.</p>
+      </div>
+
+      <p class="body-text" style="margin-top: 20px;">Enablement is the most commonly underestimated part of the transformation. You can have top architecture and an agent layer - if people can't orchestrate AI, no value emerges. We train every role separately, on the concrete use cases of that role, not on abstract examples.</p>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 17: PHASE 07 - MONITORING & GOVERNANCE ==================== -->
+  <section class="scene bg-paper" id="scene17">
+    <div class="scene-inner">
+      <div class="sys-header" style="color: var(--char);">
+        <span class="sys-header-num">PHASE 07 of 7</span>
+        <span class="sys-header-rozsah">Monitoring · Security · Continuous Optimization</span>
+      </div>
+      <h2 class="h-display">Operation, governance, <span class="em">optimization.</span></h2>
+      <p class="sys-lede">We don't stop after one-shot implementation. We watch how the transformation behaves in practice and improve it iteratively. Security and governance are continuous processes, not one-off audits. Ownership gradually transfers to your team.</p>
+
+      <div class="tracker-layout">
+        <div>
+          <h4 style="font-family: Inter, sans-serif; font-weight: 600; font-size: 22px; margin-bottom: 14px; letter-spacing: -0.02em;">What we continuously monitor</h4>
+          <div class="budget-bars">
+            <div class="budget-bar" style="color: var(--char);">
+              <div class="budget-bar-header"><span class="theme-name" style="color: var(--char);">Adoption across the company</span><span class="pct">Daily AI use</span></div>
+              <div class="budget-fill-track"><div class="budget-fill" style="width: 78%;"></div></div>
+              <div class="budget-bar-outcome">Who uses it, who doesn't - and why. Goal: 100 % of roles.</div>
+            </div>
+            <div class="budget-bar" style="color: var(--char);">
+              <div class="budget-bar-header"><span class="theme-name" style="color: var(--char);">Security &amp; compliance</span><span class="pct">Audit trail</span></div>
+              <div class="budget-fill-track"><div class="budget-fill" style="width: 95%;"></div></div>
+              <div class="budget-bar-outcome">Every agent action logged. Anomalies escalated.</div>
+            </div>
+            <div class="budget-bar" style="color: var(--char);">
+              <div class="budget-bar-header"><span class="theme-name" style="color: var(--char);">Output quality</span><span class="pct">Per agent</span></div>
+              <div class="budget-fill-track"><div class="budget-fill over" style="width: 100%;"></div></div>
+              <div class="budget-bar-outcome">Human review pass rate. Where it drops → tuning.</div>
+            </div>
+            <div class="budget-bar" style="color: var(--char);">
+              <div class="budget-bar-header"><span class="theme-name" style="color: var(--char);">Business impact</span><span class="pct">ROI per use case</span></div>
+              <div class="budget-fill-track"><div class="budget-fill" style="width: 88%;"></div></div>
+              <div class="budget-bar-outcome">Which use cases actually pay back - invest or kill.</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 style="font-family: Inter, sans-serif; font-weight: 600; font-size: 22px; margin-bottom: 14px; letter-spacing: -0.02em; color: var(--char);">Ownership transfer</h4>
+          <p class="body-text" style="color: var(--char);"><strong>First 3 months:</strong> MBI runs operations, your team is part of the implementation, receives know-how. Audit trail and governance rules set from the start.</p>
+          <p class="body-text" style="color: var(--char);"><strong>Months 3-9:</strong> Gradual ownership handover. Your people decide on new use cases, we offer expert review. Security and optimization watch continues.</p>
+          <p class="body-text" style="color: var(--char);"><strong>Long-term:</strong> MBI in a role of continuous support - security audits, optimization, advisory for new domains. You control the platform. We don't build dependency.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 18: ENGAGEMENT MODEL TIMELINE ==================== -->
+  <section class="scene bg-dark" id="scene18">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 05 · Engagement model</div>
+      <h2 class="h-display">How we work together. <span class="em">Three phases.</span></h2>
+      <p class="body-text" style="margin-bottom: 10px;">Pick a phase. You'll see what we build, what we need from you, and what we measure. Each phase has a clear output and a monthly re-assessment that drives the next move.</p>
+
+      <div class="tl-stage-v2">
+
+        <div class="tl-phase-picker" id="tlPicker">
+          <button class="tl-phase-btn active" data-phase="1">
+            <div class="tl-phase-btn-label">Phase 01 · Discovery &amp; plan</div>
+            <div class="tl-phase-btn-title">Foundation</div>
+            <div class="tl-phase-btn-dates">months 1-2 · understanding and plan</div>
+          </button>
+          <button class="tl-phase-btn" data-phase="2">
+            <div class="tl-phase-btn-label">Phase 02 · Build &amp; first deployment</div>
+            <div class="tl-phase-btn-title">Build</div>
+            <div class="tl-phase-btn-dates">months 2-6 · architecture, use cases, enablement</div>
+          </button>
+          <button class="tl-phase-btn" data-phase="3">
+            <div class="tl-phase-btn-label">Phase 03 · Continuous operation</div>
+            <div class="tl-phase-btn-title">Operate</div>
+            <div class="tl-phase-btn-dates">month 6+ · monitoring, optimization, handover</div>
+          </button>
+        </div>
+
+        <!-- PHASE 1 PANEL -->
+        <div class="tl-phase-panel active" data-panel="1">
+          <div class="tl-phase-header">
+            <div>
+              <div class="tl-phase-headline">Discovery <span class="em">&amp; plan.</span></div>
+              <div class="tl-phase-summary">We understand how the company actually earns. We identify areas where the transformation pays back fastest. We assess technical layer readiness. The output is a clear plan - what we build, in what order, with what expected impact.</div>
+            </div>
+            <div class="tl-phase-metric">
+              <div class="tl-phase-metric-num">M1-2</div>
+              <div class="tl-phase-metric-label">Month · Discovery</div>
+            </div>
+          </div>
+
+          <div class="tl-tracks">
+            <div class="tl-track track-systems">
+              <div class="tl-track-label">What we do</div>
+              <ul>
+                <li>Revenue map &amp; unit economics</li>
+                <li>Decision and ownership audit</li>
+                <li>Technology assessment (Connectivity / Context / Capabilities)</li>
+                <li>Identification of fastest-payback use cases</li>
+                <li>Implementation plan and engagement plan</li>
+              </ul>
+            </div>
+            <div class="tl-track track-org">
+              <div class="tl-track-label">Who's involved</div>
+              <ul>
+                <li>CEO &amp; leadership team</li>
+                <li>Owners of key areas</li>
+                <li>IT and security lead</li>
+                <li>MBI team: lead architect + business strategist</li>
+              </ul>
+            </div>
+            <div class="tl-track track-people">
+              <div class="tl-track-label">What we need from you</div>
+              <ul>
+                <li>Access to data and interviews with key people</li>
+                <li>Openness to surfacing structural problems</li>
+                <li>C-level sponsorship</li>
+                <li>Decision to continue after Discovery</li>
+              </ul>
+            </div>
+            <div class="tl-track track-outcomes">
+              <div class="tl-track-label">Outputs</div>
+              <ul>
+                <li>Strategic document: AI Transformation roadmap</li>
+                <li>Architecture proposal</li>
+                <li>Prioritized use case backlog</li>
+                <li>Investment model and expected impact</li>
+                <li>Go/no-go gate before Build begins</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tl-boundary-note">
+            <strong>Why Discovery first.</strong> Jumping straight into implementation without understanding the business is the most common reason AI projects fail. This phase takes 4-8 weeks and has one purpose: to put the transformation on solid business ground. Without it, the rest is a risky investment.
+          </div>
+        </div>
+
+        <!-- PHASE 2 PANEL -->
+        <div class="tl-phase-panel" data-panel="2">
+          <div class="tl-phase-header">
+            <div>
+              <div class="tl-phase-headline">Build &amp; <span class="em">first deployment.</span></div>
+              <div class="tl-phase-summary">We build the architecture, deploy the first wave of use cases, train people, monitor operations. Iterative cycle: build, measure, tune. The first visible business impact comes in this phase - substitution of external services, operations automation, faster decisions.</div>
+            </div>
+            <div class="tl-phase-metric">
+              <div class="tl-phase-metric-num">M2-6</div>
+              <div class="tl-phase-metric-label">Month · Build</div>
+            </div>
+          </div>
+
+          <div class="tl-tracks">
+            <div class="tl-track track-systems">
+              <div class="tl-track-label">What we build</div>
+              <ul>
+                <li>Connectivity layer (APIs, MCP servers)</li>
+                <li>Context platform (knowledge graph, memory)</li>
+                <li>Capabilities - agents, skills, workflows</li>
+                <li>First wave of use cases: substitution and automation</li>
+                <li>Second wave: AI workforce in sales, ops, reporting</li>
+                <li>Security and risk management as a base layer</li>
+              </ul>
+            </div>
+            <div class="tl-track track-org">
+              <div class="tl-track-label">Changes in the organization</div>
+              <ul>
+                <li>Owners clarify their goals and metrics</li>
+                <li>Every employee has 1-3 AI agents under them</li>
+                <li>Every role has defined AI workflows</li>
+                <li>Operations free up, human capacity shifts upward</li>
+              </ul>
+            </div>
+            <div class="tl-track track-people">
+              <div class="tl-track-label">Enablement</div>
+              <ul>
+                <li>Training specific to every role</li>
+                <li>Hands-on workshops with own use cases</li>
+                <li>Mentoring and office hours with the MBI team</li>
+                <li>Champions network - power users across the company</li>
+                <li>Weekly progress review and plan adjustments</li>
+              </ul>
+            </div>
+            <div class="tl-track track-outcomes">
+              <div class="tl-track-label">What we measure</div>
+              <ul>
+                <li>Adoption across roles and departments</li>
+                <li>ROI per use case (qualitative + quantitative)</li>
+                <li>Agent output quality</li>
+                <li>Security incidents and near-misses prevented</li>
+                <li>Re-assessment every month, course corrections</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tl-boundary-note">
+            <strong>What typically surprises here.</strong> The biggest obstacle isn't technology - it's the shift in how the company works. When responsibilities change, some people accept it, others don't. This phase is a test of the organization - some parts will strengthen, others will fail. We work with this consciously, not as a byproduct.
+          </div>
+        </div>
+
+        <!-- PHASE 3 PANEL -->
+        <div class="tl-phase-panel" data-panel="3">
+          <div class="tl-phase-header">
+            <div>
+              <div class="tl-phase-headline">Continuous <span class="em">operation.</span></div>
+              <div class="tl-phase-summary">After one-shot implementation we continue as a continuous partner. We monitor operations, handle security, optimize use cases, recommend new ones. We gradually transfer ownership to your team - so you become independent, not dependent on us.</div>
+            </div>
+            <div class="tl-phase-metric">
+              <div class="tl-phase-metric-num">M6+</div>
+              <div class="tl-phase-metric-label">Month · Operate</div>
+            </div>
+          </div>
+
+          <div class="tl-tracks">
+            <div class="tl-track track-systems">
+              <div class="tl-track-label">What we continuously deliver</div>
+              <ul>
+                <li>Security audit and threat monitoring</li>
+                <li>Performance review of agents and use cases</li>
+                <li>Optimization recommendations</li>
+                <li>Proposals for new use cases based on data</li>
+                <li>Architecture advisory for extensions</li>
+                <li>Response to incidents and edge cases</li>
+              </ul>
+            </div>
+            <div class="tl-track track-org">
+              <div class="tl-track-label">Ownership transfer</div>
+              <ul>
+                <li>Your team gradually owns the platform</li>
+                <li>MBI in expert review and advisory role</li>
+                <li>Champions network as an internal enablement source</li>
+                <li>Documentation &amp; runbooks continuously updated</li>
+              </ul>
+            </div>
+            <div class="tl-track track-people">
+              <div class="tl-track-label">What we need from you</div>
+              <ul>
+                <li>Internal AI platform lead (1-2 people)</li>
+                <li>Openness to continuous improvement</li>
+                <li>Incident and anomaly reporting</li>
+                <li>Participation in monthly reviews</li>
+              </ul>
+            </div>
+            <div class="tl-track track-outcomes">
+              <div class="tl-track-label">What we measure</div>
+              <ul>
+                <li>Adoption: continuously at 100 % of roles</li>
+                <li>ROI per use case continuously</li>
+                <li>Security indicators (incident count, time to resolution)</li>
+                <li>Qualitative feedback from employees</li>
+                <li>Quarterly review with leadership</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tl-boundary-note">
+            <strong>No end.</strong> This phase has no end - it's the new operating state of the company. You can end the MBI engagement at any time and continue on your own; structure, documentation, and know-how make that possible. We don't build dependency. We build a capable organization that continuously uses AI and whose way of working evolves with the technology.
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 19: MINDSET SHIFT ==================== -->
+  <section class="scene bg-warm" id="scene19">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 06 · What has to change in people's heads</div>
+      <h2 class="h-display">Mindset <span class="em">shift.</span></h2>
+      <p class="body-text">The technical layer can be built in months. Changing what's in people's heads is an order of magnitude harder - and it's what the transformation rises or falls on. Five fundamental shifts that decide whether the company reaches Level 4 or stays at Level 1.</p>
+
+      <div class="mindset-shifts">
+
+        <div class="mindset-shift">
+          <div class="mindset-side from">
+            <div class="mindset-side-label">Today · AI is a tool</div>
+            <div class="mindset-side-main">"I write something in ChatGPT now and then."</div>
+            <div class="mindset-side-detail">AI is a personal productivity add-on. Some people use it, others don't. It has no impact on how the company decides or executes. There's no standard, no expectation.</div>
+          </div>
+          <div class="mindset-arrow">→</div>
+          <div class="mindset-side to">
+            <div class="mindset-side-label">After · AI is a layer of work</div>
+            <div class="mindset-side-main">"Every day I orchestrate agents."</div>
+            <div class="mindset-side-detail">AI is the default. It's like breathing. Every employee - from junior to CEO - has their own agents helping with real work. In 12 months, not knowing how to do this will be the same as not knowing email.</div>
+          </div>
+        </div>
+
+        <div class="mindset-shift">
+          <div class="mindset-side from">
+            <div class="mindset-side-label">Today · gut feel</div>
+            <div class="mindset-side-main">"I feel we're doing well."</div>
+            <div class="mindset-side-detail">Decisions on simplified metrics, quarterly reports, long discussions about "how it actually is." Key decisions run on intuition - often good, but unverifiable.</div>
+          </div>
+          <div class="mindset-arrow">→</div>
+          <div class="mindset-side to">
+            <div class="mindset-side-label">After · live data</div>
+            <div class="mindset-side-main">"I see it on the dashboard, I act now."</div>
+            <div class="mindset-side-detail">Unit economics, run rate, team performance - visible in real time. Decisions in hours, not quarters. Intuition stays, but it's complemented by data, not replaced by it.</div>
+          </div>
+        </div>
+
+        <div class="mindset-shift">
+          <div class="mindset-side from">
+            <div class="mindset-side-label">Today · shared responsibility</div>
+            <div class="mindset-side-main">"This is on us as a team."</div>
+            <div class="mindset-side-detail">Key goals don't have a single owner. When the result doesn't come, it isn't clear who's responsible. It's "collective" - which means no one.</div>
+          </div>
+          <div class="mindset-arrow">→</div>
+          <div class="mindset-side to">
+            <div class="mindset-side-label">After · one owner</div>
+            <div class="mindset-side-main">"I'm responsible for this output."</div>
+            <div class="mindset-side-detail">Every area has one owner with an explicit metric. No shared goals. When the output doesn't come, it's clear who to talk to and what to address. Accountability is visible.</div>
+          </div>
+        </div>
+
+        <div class="mindset-shift">
+          <div class="mindset-side from">
+            <div class="mindset-side-label">Today · waiting for perfect data</div>
+            <div class="mindset-side-main">"Once we have clean data."</div>
+            <div class="mindset-side-detail">Initiatives are postponed until the data layer is "good enough." Reality: it never will be. Meanwhile decisions run on gut feel, because "we don't have clean data yet."</div>
+          </div>
+          <div class="mindset-arrow">→</div>
+          <div class="mindset-side to">
+            <div class="mindset-side-label">After · iterative data</div>
+            <div class="mindset-side-main">"Good-enough data is enough; we improve as we go."</div>
+            <div class="mindset-side-detail">We quickly build a model sufficient for decisions and refine it iteratively. Very often "good enough" is an order of magnitude better than "nothing" - and that's the value today.</div>
+          </div>
+        </div>
+
+        <div class="mindset-shift">
+          <div class="mindset-side from">
+            <div class="mindset-side-label">Today · AI is an IT project</div>
+            <div class="mindset-side-main">"That's the technical team's job."</div>
+            <div class="mindset-side-detail">AI initiatives are delegated to the CIO/CTO. The business side waits for output. When the transformation fails, it's a "technology problem." Yet 70 % of the difficulty is in the organization, not the technology.</div>
+          </div>
+          <div class="mindset-arrow">→</div>
+          <div class="mindset-side to">
+            <div class="mindset-side-label">After · AI is business transformation</div>
+            <div class="mindset-side-main">"CEO leads it. CTO builds it."</div>
+            <div class="mindset-side-detail">The sponsor is the C-level, primarily the CEO or COO. Technology is the tool, the operating model is the subject of change. Without C-level sponsorship, AI stays at the level of tools and no value emerges.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 20: MUTUAL CONTRACT ==================== -->
+  <section class="scene bg-dark" id="scene20">
+    <div class="scene-inner">
+      <div class="kicker">Chapter 07 · Mutual contract</div>
+      <h2 class="h-display">What we need from you. <span class="em">What we commit.</span></h2>
+      <p class="body-text">This transformation only works as a partnership. It's not a vendor contract where we "deliver" and you "receive." Here's the explicit contract: what we need from you and what we commit.</p>
+
+      <div class="honest-grid">
+        <div class="honest-col">
+          <h4>What we need from <span class="em">you</span></h4>
+          <ol>
+            <li><strong>An active C-level sponsor.</strong> The CEO or COO must be an active sponsor, not a formal one. Without C-level sponsorship the transformation ends at the level of tools. This is not delegable.</li>
+            <li><strong>Openness to surfacing structural problems.</strong> Discovery uncovers things you may already have suspected but not addressed. Be prepared to decide on them. If you don't want to touch how the company works, the transformation makes no sense.</li>
+            <li><strong>Access to data and key people.</strong> Without understanding reality we can't build architecture. We need transparency, not a sanitized version of the company.</li>
+            <li><strong>Commitment to enabling people.</strong> Your people must learn to orchestrate AI. That means time for training, practice, and mentoring. Not formally - really.</li>
+            <li><strong>Acceptance of an iterative approach.</strong> The plan is adjusted at each monthly re-assessment. Anyone expecting a waterfall project with fixed scope will be disappointed - and the transformation will fail.</li>
+            <li><strong>Patience with the test of the organization.</strong> The transformation surfaces both strong and weak parts of the company. Some parts will strengthen, others will fail. This is a feature, not a bug.</li>
+          </ol>
+        </div>
+
+        <div class="honest-col">
+          <h4>What we commit to <span class="em">you</span></h4>
+          <ol>
+            <li><strong>Pragmatic business thinking, not tech evangelism.</strong> We don't bring a flashy AI demo. We start with how your company makes money and derive everything from there.</li>
+            <li><strong>Architecture derived from your business.</strong> No predefined toolset, no "best practices" without context. A design that fits you.</li>
+            <li><strong>Production outputs, not PoCs.</strong> The first wave of use cases has a direct impact on costs or revenue within 3 months, not 12. We measure real value.</li>
+            <li><strong>Ownership transfer.</strong> We actively make you independent. Your people are part of the implementation. Know-how stays inside your company, not with us.</li>
+            <li><strong>Transparency in measurement and iteration.</strong> Monthly re-assessment, open metrics, honest conversations about what works and what doesn't. We don't pretend to have everything figured out.</li>
+            <li><strong>Security and risk management as a foundation.</strong> Audit trail, monitoring, compliance - from day one, not as an additional layer. Your sensitive data stays yours.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 21: WHAT CHANGES FOR YOUR ROLE ==================== -->
+  <section class="scene bg-paper" id="scene21">
+    <div class="scene-inner">
+      <div style="text-align: center;">
+        <div class="kicker" style="margin-bottom: 12px;">Chapter 08 · Concrete impact</div>
+        <h2 class="h-display">Pick your role. <span class="em">See the change.</span></h2>
+      </div>
+
+      <div class="role-picker" id="rolePicker">
+        <button class="role-btn active" data-role="ic">CEO</button>
+        <button class="role-btn" data-role="senior">CFO</button>
+        <button class="role-btn" data-role="manager">COO / Head of Operations</button>
+        <button class="role-btn" data-role="pm">Head of Sales / Marketing</button>
+      </div>
+
+      <div id="roleContent"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SCENE 22: CLOSING ==================== -->
+  <section class="scene bg-warm" id="scene22">
+    <div class="scene-inner">
+      <div class="closing">
+        <div class="closing-eyebrow">MBI · AI Transformation Delivery Model</div>
+        <h2>It's not about what you <span class="em">could do with AI.</span></h2>
+        <p class="closing-quote">
+          It's about what you have to change to stay competitive 24 months from now. An AI transformation that limits itself to buying tools will fail. An AI transformation that starts with the business and gradually builds architecture, data, and a hybrid team is an investment that pays back - and one your competitors are doing right now.
+        </p>
+
+        <div class="honest-bar">PRAGMATIC · ITERATIVE · MEASURABLE</div>
+
+        <div class="commit-stats">
+          <div class="commit-stat">
+            <div class="commit-stat-num">Discovery</div>
+            <div class="commit-stat-label">2-3 weeks · a clear plan</div>
+          </div>
+          <div class="commit-stat">
+            <div class="commit-stat-num">Build &amp; Train</div>
+            <div class="commit-stat-label">4-6 weeks · production impact</div>
+          </div>
+          <div class="commit-stat">
+            <div class="commit-stat-num">Operate</div>
+            <div class="commit-stat-label">Continuously · your ownership</div>
+          </div>
+        </div>
+
+        <button class="restart-btn" id="restartBtn">Watch again ↻</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<button class="nav-btn nav-prev" id="prevBtn" aria-label="Previous">←</button>
+<button class="nav-btn nav-next pulse" id="nextBtn" aria-label="Next">→</button>
+
+<script>
+  // Placeholder - will be replaced in final part
+  const TOTAL_SCENES = 22;
+  let currentScene = 1;
+  const jumpStack = []; // remembers non-linear jumps so Back can unwind them
+  const progressTrack = document.getElementById('progressTrack');
+  for (let i = 1; i <= TOTAL_SCENES; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot';
+    dot.dataset.scene = i;
+    dot.addEventListener('click', () => goToScene(i));
+    progressTrack.appendChild(dot);
+  }
+  function updateHUD() {
+    document.querySelectorAll('.progress-dot').forEach((d, i) => {
+      d.classList.remove('current', 'done');
+      if (i + 1 < currentScene) d.classList.add('done');
+      if (i + 1 === currentScene) d.classList.add('current');
+    });
+    document.getElementById('chapterLabel').textContent = `CH ${String(currentScene).padStart(2,'0')} / ${String(TOTAL_SCENES).padStart(2,'0')}`;
+    document.getElementById('prevBtn').disabled = currentScene === 1;
+    document.getElementById('nextBtn').disabled = currentScene === TOTAL_SCENES;
+    document.getElementById('nextBtn').textContent = '→';
+    const scene = document.getElementById('scene' + currentScene);
+    const hud = document.getElementById('hud');
+    hud.classList.toggle('light', scene.classList.contains('bg-paper') || scene.classList.contains('bg-paper-deep'));
+  }
+  function goToScene(n, isJump) {
+    if (n < 1 || n > TOTAL_SCENES) return;
+    if (isJump) jumpStack.push(currentScene);
+    document.getElementById('scene' + currentScene).classList.remove('active');
+    currentScene = n;
+    const el = document.getElementById('scene' + currentScene);
+    el.classList.add('active');
+    el.scrollTop = 0;
+    updateHUD();
+    const nextBtn = document.getElementById('nextBtn');
+    if (n === 1) nextBtn.classList.add('pulse'); else nextBtn.classList.remove('pulse');
+  }
+  function goBack() {
+    if (jumpStack.length > 0) {
+      goToScene(jumpStack.pop());
+    } else {
+      goToScene(currentScene - 1);
+    }
+  }
+  document.getElementById('prevBtn').addEventListener('click', goBack);
+  document.getElementById('nextBtn').addEventListener('click', () => goToScene(currentScene + 1));
+  document.addEventListener('keydown', (e) => {
+    if (typeof editing !== 'undefined' && editing) return;
+    if (e.target.isContentEditable) return;
+    if (e.key === 'ArrowRight') goToScene(currentScene + 1);
+    if (e.key === 'ArrowLeft') goBack();
+  });
+  updateHUD();
+
+  // Helper: pulse the Next button after an interaction so users know they can advance
+  function cueNext() {
+    const nextBtn = document.getElementById('nextBtn');
+    if (currentScene < TOTAL_SCENES) nextBtn.classList.add('pulse');
+  }
+
+  // ===== Scene 2: coordination tax =====
+  const dayGrid = document.getElementById('dayGrid');
+  const TOTAL_BLOCKS = 48;
+  const coordPositions = new Set([0, 1, 4, 5, 8, 12, 13, 16, 20, 24, 25, 28, 29, 32, 36, 40, 41, 44, 45, 2, 17, 33]);
+  for (let i = 0; i < TOTAL_BLOCKS; i++) {
+    const b = document.createElement('div');
+    b.className = 'hour-block';
+    if (coordPositions.has(i)) b.dataset.coord = 'true';
+    dayGrid.appendChild(b);
+  }
+  let taxRevealed = false;
+  document.getElementById('revealBtn').addEventListener('click', () => {
+    if (!taxRevealed) {
+      const coordBlocks = dayGrid.querySelectorAll('[data-coord="true"]');
+      coordBlocks.forEach((b, i) => setTimeout(() => b.classList.add('coord', 'revealed'), i * 60));
+      setTimeout(() => {
+        document.getElementById('statReveal').classList.add('show');
+        document.getElementById('statCaption').classList.add('show');
+        const btn = document.getElementById('revealBtn');
+        btn.textContent = 'Continue →';
+        btn.classList.add('continue');
+        cueNext();
+      }, coordBlocks.length * 60 + 400);
+      taxRevealed = true;
+    } else {
+      goToScene(currentScene + 1);
+    }
+  });
+
+  // ===== Scene 6: 5 Levels of AI =====
+  const LIFECYCLE = {
+    1: { title: '<span class="em">Prompting (Answers)</span>', body: "AI as a reactive tool. A human gives input, the system generates output, the interaction ends. No memory, no connection to company systems. Value: speed in isolated tasks (writing, summarization, research). Limit: AI has no context and can't act. Every interaction starts from zero. Most companies are here today. It improves individual productivity, but doesn't change how the organization functions." },
+    2: { title: '<span class=\"em\">Context (AI + Company Data)</span>', body: "AI is connected to internal knowledge - documents, CRM, transcripts, datasets. It can answer in the company's context, retrieve insights, summarize internal know-how. But it still only passively supplies information. It doesn't execute. It augments decisions with better inputs, but execution remains entirely with people. Improves decision quality and access to information. The operating model doesn't change." },
+    3: { title: '<span class=\"em\">Execution (AI Agents)</span>', body: "AI moves from answering to acting. The system can use tools, call APIs, perform tasks on behalf of the user. Updates CRM, sends emails, generates reports, triggers workflows. This is typically where the first direct and measurable ROI appears - work isn't just sped up, it's taken away from human responsibility. But the agents are still isolated, perform defined tasks, and don't improve themselves." },
+    4: { title: '<span class=\"em\">Orchestration (AI Operating Layer)</span>', body: "AI stops being a set of individual agents and becomes an execution layer across the organization. Multiple agents operate within a shared system, coordinated through workflows, permissions, and persistent context. Server-side execution, continuous operation, shared memory, logging and governance, coordination between agents and systems. AI manages end-to-end processes. People oversee, handle exceptions, take higher-level decisions. 99 % of today's implementations end here." },
+    5: { title: '<span class=\"em\">Autonomous Operation</span>', body: "The AI layer operates semi-autonomously. It identifies opportunities, initiates actions, learns from outcomes, and optimizes its own functioning within limits set by the business. People define strategy, values, and boundaries; AI executes, proposes adjustments, escalates exceptions. This is rare today - and exactly the direction the competition is heading. The goal for companies that want to lead, not catch up." }
+  };
+  document.getElementById('lifecycleSteps').addEventListener('click', (e) => {
+    const step = e.target.closest('.lifecycle-step');
+    if (!step) return;
+    document.querySelectorAll('.lifecycle-step').forEach(s => s.classList.remove('active'));
+    step.classList.add('active');
+    const n = step.dataset.step;
+    const data = LIFECYCLE[n];
+    document.getElementById('lifecycleDesc').innerHTML = `<h4>${String(n).padStart(2,'0')} · ${data.title}</h4><p>${data.body}</p>`;
+    cueNext();
+  });
+
+  // ===== Scene 8: org chart (static - no JS needed) =====
+
+  // ===== Scene 18: timeline phase picker =====
+  document.getElementById('tlPicker').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tl-phase-btn');
+    if (!btn) return;
+    const phase = btn.dataset.phase;
+    document.querySelectorAll('.tl-phase-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tl-phase-panel').forEach(p => p.classList.remove('active'));
+    document.querySelector(`.tl-phase-panel[data-panel="${phase}"]`).classList.add('active');
+    cueNext();
+  });
+
+  // ===== Scene 21: role picker - C-level perspective =====
+  const ROLES = {
+    ic: {
+      name: 'CEO',
+      before: [
+        'Decides on monthly reports and intuition',
+        'Strategic decisions in quarterly cycles',
+        'Dependent on outputs from middle managers',
+        'AI is delegated to the CTO/CIO',
+        'Company competitiveness is fuzzy',
+      ],
+      after: [
+        'Live data on unit economics and run rate in real time',
+        'Decisions in hours, not quarters',
+        'Own agents for reports, monitoring, briefing',
+        'AI transformation is their agenda - primary sponsor',
+        'Sees competitive position and can react instantly',
+      ]
+    },
+    senior: {
+      name: 'CFO',
+      before: [
+        'Reports take weeks, numbers are always stale',
+        'Forecasts in spreadsheets, manual data consolidation',
+        'Audit and compliance as reactive processes',
+        'Pricing decisions on simplified models',
+      ],
+      after: [
+        'Automated reports with anomaly detection',
+        'Forecasting and scenario modeling by an agent in hours',
+        'Audit trail as a byproduct of operations',
+        'Live pricing models, optimized per customer',
+        'CFO function shifted from accounting to strategy',
+      ]
+    },
+    manager: {
+      name: 'COO / Head of Operations',
+      before: [
+        'Operations consume 60-80 % of team capacity',
+        'Growth linearly dependent on hiring',
+        'Processes run on people, documentation is stale',
+        'External vendors for content, support, ops',
+        'New processes take months to emerge',
+      ],
+      after: [
+        'Autonomous processes, people on exceptions and strategy',
+        'Marginal cost of the next unit drops toward zero',
+        'Documentation generated from real operations',
+        'External services replaced by internal agents',
+        'New processes built in weeks by composing capabilities',
+      ]
+    },
+    pm: {
+      name: 'Head of Sales / Marketing',
+      before: [
+        'Sales reps spend 60 % of their time on CRM admin',
+        'Marketing campaigns built manually, slow iteration',
+        'Lead qualification interrupted and inconsistent',
+        'Personalization at scale is not possible',
+      ],
+      after: [
+        'Agent prepares meeting briefs, sales rep sells',
+        'Campaigns built, tested, and iterated by agents',
+        'Lead qualification 24/7, consistent criteria',
+        'Personalized outreach at full scale',
+        'Customer success driven by data, not intuition',
+      ]
+    }
+  };
+
+  function renderRole(role) {
+    const r = ROLES[role];
+    document.getElementById('roleContent').innerHTML = `
+      <div class="role-panel active">
+        <h3>${r.name}</h3>
+        <div class="role-change-grid">
+          <div class="role-change-col before">
+            <div class="role-change-col-label">Today · without an AI layer</div>
+            ${r.before.map(x => `<div class="role-item">${x}</div>`).join('')}
+          </div>
+          <div class="role-change-col after">
+            <div class="role-change-col-label">After · AI-first</div>
+            ${r.after.map(x => `<div class="role-item">${x}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  renderRole('ic');
+
+  document.getElementById('rolePicker').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('role-btn')) return;
+    document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    renderRole(e.target.dataset.role);
+    cueNext();
+  });
+
+  // ===== Scene 22: restart =====
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    jumpStack.length = 0;
+    goToScene(1);
+  });
+
+  // ===== Edit mode =====
+  // Make every text-bearing leaf element editable inside scenes + hero-meta.
+  // Skip interactive controls and elements that contain other block elements.
+  const EDIT_TAGS = new Set(['H1','H2','H3','H4','H5','H6','P','LI','SPAN','DIV','BLOCKQUOTE']);
+  const EDIT_SKIP_CLASS = ['lifecycle-step','sys-overview-card','tl-phase-btn','role-btn','squad-btn','reveal-btn','restart-btn','nav-btn','edit-toggle','edit-download','progress-track','progress-dot','squad-visual','squad-layout','day-grid','hour-block','squad-controls','rotation-counter','mie-profile','mie-metrics','contract-grid','tl-tracks','tl-phase-picker','types-grid','mission-grid','rule-grid','security-grid','coord-evolution','layers-stack','ctx-flow','tracker-layout','budget-bars','budget-fill-track','budget-fill','mindset-shifts','honest-grid','commit-stats','role-picker','tl-stage-v2','sys-phases-timeline','anatomy-labels','mission-card-header','mission-fields','mindset-shift','mindset-side','mindset-arrow','tl-phase-panel','tl-phase-header','coord-stage','sys-phase','rule-panel','contract-rule','contract-doc','contract-section','contract-rules','compare-grid','compare-card','compare-list','sys-overview-grid','systems-overview-grid','systems-intro','sys-header','squad-controls','closing','honest-col','tl-track','mie-metric','ctx-node','ic-node','type-card','mission-card','soc2-callout','anomaly-example','antigaming','growth-note','budget-bar','budget-bar-header','tl-boundary-note','hud','hud-left','hud-right','progress-track','scene','scene-inner','stage'];
+  const SKIP_SET = new Set(EDIT_SKIP_CLASS);
+
+  function isEditable(el) {
+    if (!EDIT_TAGS.has(el.tagName)) return false;
+    if (el.closest('button')) return false;
+    if (el.classList && [...el.classList].some(c => SKIP_SET.has(c))) {
+      // Allow some container divs that hold pure text (we want their text editable). Filter again.
+      return false;
+    }
+    // Only edit leaf-ish elements: those whose children are mostly text/inline.
+    for (const child of el.children) {
+      const t = child.tagName;
+      if (t !== 'SPAN' && t !== 'STRONG' && t !== 'EM' && t !== 'B' && t !== 'I' && t !== 'BR' && t !== 'A' && t !== 'CODE') return false;
+    }
+    return true;
+  }
+
+  function getEditableElements() {
+    const roots = [
+      ...document.querySelectorAll('.scene-inner'),
+      ...document.querySelectorAll('.hero-meta'),
+    ];
+    const set = new Set();
+    roots.forEach(root => {
+      root.querySelectorAll('*').forEach(el => { if (isEditable(el)) set.add(el); });
+    });
+    return [...set];
+  }
+
+  const editToggle = document.getElementById('editToggle');
+  const editDownload = document.getElementById('editDownload');
+  let editing = false;
+
+  function setEditMode(on) {
+    editing = on;
+    document.body.classList.toggle('edit-mode', on);
+    editToggle.classList.toggle('active', on);
+    getEditableElements().forEach(el => {
+      if (on) el.setAttribute('contenteditable', 'true');
+      else el.removeAttribute('contenteditable');
+    });
+    let banner = document.querySelector('.edit-banner');
+    if (on && !banner) {
+      banner = document.createElement('div');
+      banner.className = 'edit-banner';
+      banner.textContent = 'Edit mode · click into text · download ↓';
+      document.body.appendChild(banner);
+    } else if (!on && banner) {
+      banner.remove();
+    }
+  }
+
+  editToggle.addEventListener('click', () => setEditMode(!editing));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.isContentEditable) return;
+    if (e.key === 'e' || e.key === 'E') setEditMode(!editing);
+    if ((e.metaKey || e.ctrlKey) && e.key === 's' && editing) {
+      e.preventDefault();
+      downloadEdited();
+    }
+  });
+
+  function downloadEdited() {
+    const wasEditing = editing;
+    if (wasEditing) setEditMode(false);
+    document.querySelectorAll('.scene').forEach((s, i) => s.classList.toggle('active', i === 0));
+    const banner = document.querySelector('.edit-banner');
+    if (banner) banner.remove();
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+    const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+    const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+    a.href = url;
+    a.download = `index-ai-transformation-${stamp}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    if (wasEditing) setEditMode(true);
+  }
+
+  editDownload.addEventListener('click', downloadEdited);
+
+  // ===== Scene 9: module cards jump to deep-dive scenes =====
+  document.getElementById('modulesGrid').addEventListener('click', (e) => {
+    const card = e.target.closest('.sys-overview-card[data-jump]');
+    if (!card) return;
+    const target = parseInt(card.dataset.jump, 10);
+    if (target) goToScene(target, true);
+  });
+</script>
+</body>
+</html>
