@@ -512,32 +512,45 @@
     color: rgba(255,251,245,0.5); margin-top: 4px;
   }
 
-  /* Synchronized cascade animation through the whole org chart.
-     Total cycle: 5s. Energy descends from CEO, splits across all branches simultaneously. */
-  @keyframes orgFlowDown {
-    0%, 100% { background-position: 0 -16px; }
-    50%      { background-position: 0 calc(100% + 4px); }
+  /* Reusable vertical line with traveling dot (kulička) */
+  .ot-vline {
+    width: 1px;
+    background: rgba(255,251,245,0.28);
+    position: relative;
+    overflow: visible;
   }
-  @keyframes orgFlowRight {
-    0%, 100% { background-position: -100% 0; }
-    50%      { background-position: 200% 0; }
+  .ot-vline-top { height: 26px; margin-bottom: 6px; }
+  .ot-vline-bot { height: 26px; margin-top: 8px; }
+  .ot-vline-above {
+    position: absolute; top: -22px; left: 50%;
+    height: 22px; transform: translateX(-0.5px);
+  }
+  /* Each dot is visible only in its tier's slot of the 6s cycle (1.2s window).
+     Outside that slot, opacity 0 — so only one tier of dots is visible at a time. */
+  .ot-vline::before {
+    content: '';
+    position: absolute; left: 50%;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--ember-bright);
+    box-shadow: 0 0 6px rgba(232,8,227,0.55);
+    transform: translateX(-50%);
+    top: -7px; opacity: 0;
+    animation: dotDrop 6s linear infinite both;
+  }
+  @keyframes dotDrop {
+    0%   { top: -7px; opacity: 0; }
+    2%   { opacity: 1; }
+    18%  { top: calc(100% + 7px); opacity: 1; }
+    20%  { opacity: 0; }
+    100% { top: calc(100% + 7px); opacity: 0; }
   }
 
   /* CEO tier */
   .ot-ceo {
     display: flex; flex-direction: column; align-items: center;
   }
-  .ot-ceo::after {
-    content: ''; display: block; width: 1px; height: 26px;
-    margin-top: 8px;
-    background-color: rgba(255,251,245,0.28);
-    background-image: linear-gradient(to bottom, transparent 0%, var(--ember-bright) 45%, var(--ember-bright) 55%, transparent 100%);
-    background-size: 1px 14px;
-    background-repeat: no-repeat;
-    background-position: 0 -16px;
-    animation: orgFlowDown 5s ease-in-out infinite;
-    animation-delay: 0s;
-  }
+  .ot-ceo .ot-vline-bot::before { animation-delay: 0s; }
 
   /* Managers tier */
   .ot-managers {
@@ -547,41 +560,14 @@
   .ot-managers::before {
     content: ''; position: absolute; top: 0;
     left: calc(100%/6); right: calc(100%/6);
-    height: 1px;
-    background-color: rgba(255,251,245,0.28);
-    background-image: linear-gradient(to right, transparent 0%, var(--ember-bright) 45%, var(--ember-bright) 55%, transparent 100%);
-    background-size: 30% 1px;
-    background-repeat: no-repeat;
-    background-position: -100% 0;
-    animation: orgFlowRight 5s ease-in-out infinite;
-    animation-delay: 0.6s;
+    height: 1px; background: rgba(255,251,245,0.28);
   }
   .ot-managers .ot-col {
     display: flex; flex-direction: column; align-items: center;
     position: relative;
   }
-  .ot-managers .ot-col::before {
-    content: ''; display: block; width: 1px; height: 26px;
-    margin-bottom: 6px;
-    background-color: rgba(255,251,245,0.28);
-    background-image: linear-gradient(to bottom, transparent 0%, var(--ember-bright) 45%, var(--ember-bright) 55%, transparent 100%);
-    background-size: 1px 14px;
-    background-repeat: no-repeat;
-    background-position: 0 -16px;
-    animation: orgFlowDown 5s ease-in-out infinite;
-    animation-delay: 1.1s;
-  }
-  .ot-managers .ot-col::after {
-    content: ''; display: block; width: 1px; height: 26px;
-    margin-top: 8px;
-    background-color: rgba(255,251,245,0.28);
-    background-image: linear-gradient(to bottom, transparent 0%, var(--ember-bright) 45%, var(--ember-bright) 55%, transparent 100%);
-    background-size: 1px 14px;
-    background-repeat: no-repeat;
-    background-position: 0 -16px;
-    animation: orgFlowDown 5s ease-in-out infinite;
-    animation-delay: 1.7s;
-  }
+  .ot-managers .ot-col .ot-vline-top::before { animation-delay: 1.5s; }
+  .ot-managers .ot-col .ot-vline-bot::before { animation-delay: 3s; }
 
   /* Reports tier - 3 columns, each with a row of 3 reports */
   .ot-reports {
@@ -595,30 +581,10 @@
   .ot-reports .ot-row::before {
     content: ''; position: absolute; top: 0;
     left: calc(100%/6); right: calc(100%/6);
-    height: 1px;
-    background-color: rgba(255,251,245,0.28);
-    background-image: linear-gradient(to right, transparent 0%, var(--ember-bright) 45%, var(--ember-bright) 55%, transparent 100%);
-    background-size: 30% 1px;
-    background-repeat: no-repeat;
-    background-position: -100% 0;
-    animation: orgFlowRight 5s ease-in-out infinite;
-    animation-delay: 2.3s;
+    height: 1px; background: rgba(255,251,245,0.28);
   }
-  .ot-reports .ot-card.sub {
-    position: relative;
-  }
-  .ot-reports .ot-card.sub::before {
-    content: ''; position: absolute; top: -22px; left: 50%;
-    width: 1px; height: 22px;
-    transform: translateX(-0.5px);
-    background-color: rgba(255,251,245,0.28);
-    background-image: linear-gradient(to bottom, transparent 0%, var(--ember-bright) 45%, var(--ember-bright) 55%, transparent 100%);
-    background-size: 1px 12px;
-    background-repeat: no-repeat;
-    background-position: 0 -14px;
-    animation: orgFlowDown 5s ease-in-out infinite;
-    animation-delay: 2.9s;
-  }
+  .ot-reports .ot-card.sub { position: relative; }
+  .ot-reports .ot-card.sub .ot-vline-above::before { animation-delay: 4.5s; }
   /* smaller avatars for sub */
   .ot-reports .ot-card.sub .org-avatar { width: 38px; height: 38px; }
   .ot-reports .ot-card.sub .org-avatar svg { width: 22px; height: 22px; }
@@ -1614,30 +1580,37 @@
             </div>
             <div class="org-card-label">CEO</div>
           </div>
+          <div class="ot-vline ot-vline-bot"></div>
         </div>
 
         <!-- Tier 2: 3 managers -->
         <div class="ot-tier ot-managers">
           <div class="ot-col">
+            <div class="ot-vline ot-vline-top"></div>
             <div class="ot-card">
               <div class="org-avatar human"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="11" r="4"/><path d="M7 25 c0-5 4-8 9-8 s9 3 9 8"/></svg></div>
               <div class="org-card-label">Manager</div>
               <div class="org-card-tag">Human team</div>
             </div>
+            <div class="ot-vline ot-vline-bot"></div>
           </div>
           <div class="ot-col">
+            <div class="ot-vline ot-vline-top"></div>
             <div class="ot-card">
               <div class="org-avatar human"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="11" r="4"/><path d="M7 25 c0-5 4-8 9-8 s9 3 9 8"/></svg></div>
               <div class="org-card-label">Manager</div>
               <div class="org-card-tag">Hybrid team</div>
             </div>
+            <div class="ot-vline ot-vline-bot"></div>
           </div>
           <div class="ot-col">
+            <div class="ot-vline ot-vline-top"></div>
             <div class="ot-card">
               <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
               <div class="org-card-label">Coordinator</div>
               <div class="org-card-tag">Agent team</div>
             </div>
+            <div class="ot-vline ot-vline-bot"></div>
           </div>
         </div>
 
@@ -1646,14 +1619,17 @@
           <div class="ot-col">
             <div class="ot-row">
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar human"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="11" r="4"/><path d="M7 25 c0-5 4-8 9-8 s9 3 9 8"/></svg></div>
                 <div class="org-card-label">Specialist</div>
               </div>
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar human"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="11" r="4"/><path d="M7 25 c0-5 4-8 9-8 s9 3 9 8"/></svg></div>
                 <div class="org-card-label">Analyst</div>
               </div>
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar human"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="11" r="4"/><path d="M7 25 c0-5 4-8 9-8 s9 3 9 8"/></svg></div>
                 <div class="org-card-label">Coordinator</div>
               </div>
@@ -1662,14 +1638,17 @@
           <div class="ot-col">
             <div class="ot-row">
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
                 <div class="org-card-label">Briefs</div>
               </div>
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
                 <div class="org-card-label">Qualification</div>
               </div>
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
                 <div class="org-card-label">Reporting</div>
               </div>
@@ -1678,14 +1657,17 @@
           <div class="ot-col">
             <div class="ot-row">
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
                 <div class="org-card-label">Specialist</div>
               </div>
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
                 <div class="org-card-label">Analyst</div>
               </div>
               <div class="ot-card sub">
+                <div class="ot-vline ot-vline-above"></div>
                 <div class="org-avatar agent"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="11" width="14" height="12" rx="2"/><circle cx="13" cy="16" r="1.2" fill="currentColor"/><circle cx="19" cy="16" r="1.2" fill="currentColor"/><line x1="16" y1="6" x2="16" y2="11"/><circle cx="16" cy="5" r="1.2" fill="currentColor"/></svg></div>
                 <div class="org-card-label">Reporting</div>
               </div>
